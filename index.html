@@ -294,7 +294,7 @@
           <option value="artist">Artista</option>
           <option value="title">Álbum</option>
           <option value="year">Año</option>
-          <option value="value">Valor</option>
+          <option value="value">Precio</option>
         </select>
         <button class="icon-btn" id="colView" title="Cambiar vista">&#9776;</button>
       </div>
@@ -410,7 +410,7 @@ function decade(y){ y=parseInt(y,10); return isNaN(y)?null:(Math.floor(y/10)*10)
 let toastT;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2200); }
 
-const COND = ['','M (Mint)','NM (Near Mint)','VG+ (Very Good+)','VG (Very Good)','G+ (Good+)','G (Good)','F/P (Fair/Poor)'];
+const COND = ['','Nuevo','Casi nuevo','Muy bueno','Bueno','Aceptable','Regular','Malo'];
 
 /* ---------- navigation ---------- */
 function setView(v){
@@ -464,7 +464,7 @@ function discRow(rec, isWish){
       <div class="ra">${esc(rec.artist||'')}</div>
       ${meta?`<div class="rmeta">${esc(meta)}</div>`:''}
     </div>
-    ${rec.value?`<div class="rval">${esc(money(rec.value))}</div>`:''}`;
+    ${recPrice(rec)?`<div class="rval">${esc(money(recPrice(rec)))}</div>`:''}`;
   d.addEventListener('click',()=>openDetail(rec, isWish));
   return d;
 }
@@ -532,7 +532,7 @@ function renderCollection(){
   if(q) list=list.filter(r=>((r.title||'')+' '+(r.artist||'')+' '+(r.label||'')).toLowerCase().includes(q));
 
   const s=state.colSort;
-  const numVal=x=>parseFloat((''+(x.value||'')).replace(/[^0-9.]/g,''))||0;
+  const numVal=x=>parseFloat((''+recPrice(x)).replace(/[^0-9.]/g,''))||0;
   list.sort((a,b)=>{
     if(s==='artist') return (a.artist||'').localeCompare(b.artist||'');
     if(s==='title') return (a.title||'').localeCompare(b.title||'');
@@ -798,9 +798,8 @@ function openDetail(rec, isWish){
   add('Sello', rec.label); add('Cat. #', rec.catno); add('Formato', rec.format); add('País', rec.country);
   if(rec.condition) add('Estado disco', rec.condition);
   if(rec.sleeve) add('Estado tapa', rec.sleeve);
-  if(rec.value) add('Valor', money(rec.value));
   if(rec.purchaseYear) add('Comprado en', rec.purchaseYear);
-  if(rec.purchasePrice) add('Precio de compra', money(rec.purchasePrice));
+  if(recPrice(rec)) add('Precio de compra', money(recPrice(rec)));
   let tl='';
   if(rec.tracklist&&rec.tracklist.length){
     tl='<div class="det-sec"><h4>Lista de temas</h4>'+rec.tracklist.map(t=>
@@ -845,6 +844,7 @@ function openDetail(rec, isWish){
   });
 }
 function money(v){ v=(''+v).trim(); if(!v)return ''; return /^[0-9.,]+$/.test(v)?(currency+' '+v):v; }
+function recPrice(r){ return r.purchasePrice || r.value || ''; }  // precio único (compat con 'value' viejo)
 // YouTube helpers: extraer id de video de forma segura, y armar búsqueda del álbum
 function ytId(u){ if(!u) return ''; u=(''+u).trim(); if(/^[\w-]{11}$/.test(u)) return u; const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m?m[1]:''; }
 function ytSearchUrl(rec){ const q=((rec.artist||'')+' '+(rec.title||'')+' full album').trim(); return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q); }
@@ -862,7 +862,7 @@ function openEditor(src, dest, isNew){
   const r = src ? JSON.parse(JSON.stringify(src)) : {id:uid(),added:Date.now(),tracklist:[],genres:[]};
   const editingExisting = src && !isNew;
   const tl = r.tracklist&&r.tracklist.length?r.tracklist:[];
-  const condOpts = (sel)=>COND.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
+  const condOpts = (sel)=>{ const arr=COND.slice(); if(sel && !arr.includes(sel)) arr.push(sel); return arr.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join(''); };
   const body=`
     <div class="cover-pick">
       <div class="cp" id="edCover" style="${coverStyle(r)}">${r.cover?'':'&#9835;'}</div>
@@ -893,7 +893,6 @@ function openEditor(src, dest, isNew){
       <div class="field"><label>Estado del disco</label><select class="input" id="edCond">${condOpts(r.condition)}</select></div>
       <div class="field"><label>Estado de la tapa</label><select class="input" id="edSleeve">${condOpts(r.sleeve)}</select></div>
     </div>
-    <div class="field"><label>Valor estimado (${esc(currency)})</label><input class="input" id="edValue" value="${esc(r.value)}" placeholder="opcional"></div>
     <div class="row">
       <div class="field"><label>Año de compra</label><input class="input" id="edBuyYear" inputmode="numeric" value="${esc(r.purchaseYear||'')}" placeholder="opcional"></div>
       <div class="field"><label>Precio de compra (${esc(currency)})</label><input class="input" id="edBuyPrice" value="${esc(r.purchasePrice||'')}" placeholder="opcional"></div>
@@ -935,7 +934,6 @@ function openEditor(src, dest, isNew){
     r.genres=$('#edGenres').value.split(',').map(s=>s.trim()).filter(Boolean);
     r.condition=$('#edCond').value;
     r.sleeve=$('#edSleeve').value;
-    r.value=$('#edValue').value.trim();
     r.purchaseYear=$('#edBuyYear').value.trim();
     r.purchasePrice=$('#edBuyPrice').value.trim();
     r.notes=$('#edNotes').value.trim();
@@ -977,7 +975,7 @@ function renderStats(){
   const b=$('#statsBody');
   if(!collection.length){ b.innerHTML=`<div class="empty"><div class="big">&#128202;</div><h3>Aún no hay datos</h3><p>Agregá discos y acá verás estadísticas de tu colección.</p></div>`; return; }
   const n=collection.length;
-  const totalVal=collection.reduce((s,r)=>{ const v=parseFloat((''+r.value).replace(/[^0-9.]/g,'')); return s+(isNaN(v)?0:v); },0);
+  const totalVal=collection.reduce((s,r)=>{ const v=parseFloat((''+recPrice(r)).replace(/[^0-9.]/g,'')); return s+(isNaN(v)?0:v); },0);
   const artists=count(collection.flatMap(r=>r.artist?[r.artist]:[]));
   const genres=count(collection.flatMap(r=>r.genres||[]));
   const decades=count(collection.map(r=>decade(r.year)).filter(Boolean));
@@ -989,7 +987,7 @@ function renderStats(){
       <div class="stat"><div class="n">${n}</div><div class="l">discos en total</div></div>
       <div class="stat"><div class="n">${nArtists}</div><div class="l">artistas distintos</div></div>
       <div class="stat"><div class="n">${wishlist.length}</div><div class="l">pendientes</div></div>
-      <div class="stat"><div class="n" style="font-size:20px">${totalVal>0?esc(currency+' '+totalVal.toLocaleString('es')):'—'}</div><div class="l">valor estimado</div></div>
+      <div class="stat"><div class="n" style="font-size:20px">${totalVal>0?esc(currency+' '+totalVal.toLocaleString('es')):'—'}</div><div class="l">total pagado</div></div>
     </div>
     ${barBlock('Por década', decades, true)}
     ${barBlock('Géneros más frecuentes', topN(genres,8))}
