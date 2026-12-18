@@ -13,7 +13,7 @@
   :root{
     --bg:#15141f; --bg2:#1b1a2a; --card:#232234; --card2:#2b2a3f;
     --line:#35344a; --txt:#f3f1f6; --muted:#a6a3b8; --muted2:#78768c;
-    --accent:#e0853f; --accent2:#e86a46; --accent-soft:#3a2a22;
+    --accent:#3ecf72; --accent2:#22b36b; --accent-soft:#16321f;
     --good:#4cc08a; --warn:#e0a53f; --bad:#e05a5a;
     --radius:16px; --shadow:0 6px 24px rgba(0,0,0,.35);
     --safe-top:env(safe-area-inset-top,0px);
@@ -97,6 +97,8 @@
     padding:6px 10px;border-radius:20px;white-space:nowrap}
   .filters{display:flex;gap:7px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px;-webkit-overflow-scrolling:touch}
   .filters::-webkit-scrollbar{display:none}
+  .buyyear{display:none;align-items:center;gap:9px;margin-bottom:13px;font-size:12.5px;color:var(--muted)}
+  .buyyear select{width:auto;padding:7px 10px;font-size:13px}
   .chip{white-space:nowrap;background:var(--card);border:1px solid var(--line);color:var(--muted);
     padding:7px 13px;border-radius:20px;font-size:13px;font-weight:600}
   .chip.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
@@ -127,7 +129,7 @@
   .hero-art{position:relative;width:120px;height:98px;flex:0 0 auto}
   .hero-cover{position:absolute;left:0;top:1px;width:96px;height:96px;border-radius:10px;z-index:2;background:#0d0d13 center/cover no-repeat;box-shadow:0 10px 26px rgba(0,0,0,.55);display:grid;place-items:center;font-size:30px;cursor:pointer}
   .hvinyl{position:absolute;right:0;top:7px;width:84px;height:84px;border-radius:50%;z-index:1;
-    background:radial-gradient(circle at 50% 50%, var(--heroc2,#e0853f) 0 15%, rgba(0,0,0,0) 15.6%),
+    background:radial-gradient(circle at 50% 50%, var(--heroc2,#3ecf72) 0 15%, rgba(0,0,0,0) 15.6%),
       repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,0) 1px 4px),
       radial-gradient(circle at 42% 40%, #1c1c21, #050506 72%);
     box-shadow:0 8px 20px rgba(0,0,0,.5), inset 0 0 0 1px #000; animation:spin 7s linear infinite}
@@ -154,8 +156,8 @@
   .res .info .s{font-size:12px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .res .add{flex:0 0 auto;width:34px;height:34px;border-radius:9px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--accent);font-size:20px;display:grid;place-items:center}
 
-  .note{background:var(--accent-soft);border:1px solid #5a3f2a;color:#f0c9a8;border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:16px}
-  .note b{color:#ffd9b8}
+  .note{background:var(--accent-soft);border:1px solid #2c5a3c;color:#bfe8cf;border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:16px}
+  .note b{color:#dcffe9}
   .spin{display:inline-block;width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-4px}
   @keyframes sp{to{transform:rotate(360deg)}}
   .loading-row{text-align:center;color:var(--muted);padding:24px}
@@ -203,7 +205,7 @@
   .det-art .cover-sq .ph-note{font-size:48px;opacity:.4}
   .det-art .vinyl{position:absolute;right:0;width:63%;aspect-ratio:1;border-radius:50%;z-index:1;
     background:
-      radial-gradient(circle at 50% 50%, var(--lab,#e0853f) 0 14%, rgba(0,0,0,0) 14.6%),
+      radial-gradient(circle at 50% 50%, var(--lab,#3ecf72) 0 14%, rgba(0,0,0,0) 14.6%),
       repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.055) 0 1px, rgba(0,0,0,0) 1px 4px),
       radial-gradient(circle at 42% 40%, #1c1c21, #050506 72%);
     box-shadow:0 12px 30px rgba(0,0,0,.55), inset 0 0 0 1px #000;
@@ -297,6 +299,7 @@
         <button class="icon-btn" id="colView" title="Cambiar vista">&#9776;</button>
       </div>
       <div class="filters" id="colFilters"></div>
+      <div id="buyYearWrap" class="buyyear"><label>Comprado en:</label><select class="input" id="buyYearFilter"></select></div>
       <div id="colGrid"></div>
     </section>
 
@@ -393,7 +396,7 @@ let wishlist   = load(LS.wish, []);
 let token      = localStorage.getItem(LS.tok) || '';
 let currency   = localStorage.getItem(LS.cur) || 'Gs';
 
-let state = { view:'v-col', colFilter:'all', colSort:'added', dgDest:'collection', addMode:'search', colView:(localStorage.getItem('vinoteca.view')||'grid') };
+let state = { view:'v-col', colFilter:'all', colSort:'added', dgDest:'collection', addMode:'search', colView:(localStorage.getItem('vinoteca.view')||'grid'), buyYear:'all' };
 
 /* ---------- helpers ---------- */
 function load(k, def){ try{ return JSON.parse(localStorage.getItem(k)) ?? def; }catch(e){ return def; } }
@@ -492,7 +495,7 @@ function renderHero(){
     <div class="hero-meta"><div class="hero-label">DESTACADO</div>
       <div class="hero-title">${esc(r.title||'(sin título)')}</div>
       <div class="hero-artist">${esc(sub)}</div></div>
-    <button class="hero-shuffle" id="heroShuffle" title="Otro disco">&#128256;</button>
+    <button class="hero-shuffle" id="heroShuffle" title="Otro disco"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
   </div></div>`;
   $('#heroCover').onclick=()=>openDetail(r,false);
   $('#heroShuffle').onclick=(e)=>{ e.stopPropagation(); shuffleHero(); };
@@ -515,8 +518,17 @@ function renderCollection(){
   fc.appendChild(mk('Todos','all'));
   topGenres.forEach(g=>fc.appendChild(mk(g,'g:'+g)));
 
+  // filtro por año de compra
+  const buyYears=[...new Set(collection.map(r=>r.purchaseYear).filter(Boolean))].sort((a,b)=>String(b).localeCompare(String(a),undefined,{numeric:true}));
+  const byWrap=$('#buyYearWrap'), bySel=$('#buyYearFilter');
+  if(buyYears.length){ byWrap.style.display='flex';
+    bySel.innerHTML='<option value="all">Todos</option>'+buyYears.map(y=>`<option value="${esc(y)}">${esc(y)}</option>`).join('');
+    bySel.value=state.buyYear;
+  } else { byWrap.style.display='none'; state.buyYear='all'; }
+
   let list=collection.slice();
   if(state.colFilter.startsWith('g:')){ const g=state.colFilter.slice(2); list=list.filter(r=>(r.genres||[]).includes(g)); }
+  if(state.buyYear!=='all') list=list.filter(r=>String(r.purchaseYear)===String(state.buyYear));
   if(q) list=list.filter(r=>((r.title||'')+' '+(r.artist||'')+' '+(r.label||'')).toLowerCase().includes(q));
 
   const s=state.colSort;
@@ -546,6 +558,7 @@ function renderCollection(){
 $('#colSearch').addEventListener('input',renderCollection);
 $('#colSort').addEventListener('change',e=>{state.colSort=e.target.value;renderCollection();});
 $('#colView').addEventListener('click',()=>{ state.colView = state.colView==='grid'?'list':'grid'; localStorage.setItem('vinoteca.view',state.colView); updateViewBtn(); renderCollection(); });
+$('#buyYearFilter').addEventListener('change',e=>{ state.buyYear=e.target.value; renderCollection(); });
 
 /* ============================================================
    WISHLIST
@@ -786,6 +799,8 @@ function openDetail(rec, isWish){
   if(rec.condition) add('Estado disco', rec.condition);
   if(rec.sleeve) add('Estado tapa', rec.sleeve);
   if(rec.value) add('Valor', money(rec.value));
+  if(rec.purchaseYear) add('Comprado en', rec.purchaseYear);
+  if(rec.purchasePrice) add('Precio de compra', money(rec.purchasePrice));
   let tl='';
   if(rec.tracklist&&rec.tracklist.length){
     tl='<div class="det-sec"><h4>Lista de temas</h4>'+rec.tracklist.map(t=>
@@ -879,6 +894,10 @@ function openEditor(src, dest, isNew){
       <div class="field"><label>Estado de la tapa</label><select class="input" id="edSleeve">${condOpts(r.sleeve)}</select></div>
     </div>
     <div class="field"><label>Valor estimado (${esc(currency)})</label><input class="input" id="edValue" value="${esc(r.value)}" placeholder="opcional"></div>
+    <div class="row">
+      <div class="field"><label>Año de compra</label><input class="input" id="edBuyYear" inputmode="numeric" value="${esc(r.purchaseYear||'')}" placeholder="opcional"></div>
+      <div class="field"><label>Precio de compra (${esc(currency)})</label><input class="input" id="edBuyPrice" value="${esc(r.purchasePrice||'')}" placeholder="opcional"></div>
+    </div>
     <div class="field"><label>Notas</label><textarea class="input" id="edNotes" placeholder="edición, color del vinilo, dónde lo compraste…">${esc(r.notes)}</textarea></div>
     <div class="field"><label>Video de YouTube (opcional)</label><input class="input" id="edYoutube" value="${esc(r.youtube||'')}" placeholder="pegá el link del álbum en YouTube"><div class="hint">Si lo dejás, se escucha embebido en la ficha. Si no, igual tenés el botón de búsqueda.</div></div>
     <div class="divider"></div>
@@ -917,6 +936,8 @@ function openEditor(src, dest, isNew){
     r.condition=$('#edCond').value;
     r.sleeve=$('#edSleeve').value;
     r.value=$('#edValue').value.trim();
+    r.purchaseYear=$('#edBuyYear').value.trim();
+    r.purchasePrice=$('#edBuyPrice').value.trim();
     r.notes=$('#edNotes').value.trim();
     r.youtube=$('#edYoutube').value.trim();
     r.tracklist=$$('#edTl .tl-row').map(row=>{ const i=$$('.input',row); return {pos:i[0].value.trim(),title:i[1].value.trim(),dur:i[2].value.trim()}; }).filter(t=>t.title||t.pos);
