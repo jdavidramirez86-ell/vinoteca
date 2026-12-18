@@ -113,6 +113,31 @@
   .disc .a{font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .disc .yr{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:7px;backdrop-filter:blur(2px)}
   .disc .wl-badge{position:absolute;top:6px;left:6px;font-size:13px}
+  .disc .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 38%,rgba(0,0,0,.28));pointer-events:none}
+  /* Entrada animada de las tarjetas */
+  @keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+  .grid .disc,.list .disc-row{animation:cardIn .42s cubic-bezier(.2,.8,.2,1) backwards}
+
+  /* ---------- Destacado (hero) ---------- */
+  #colHero:empty{display:none}
+  .hero{position:relative;border-radius:18px;overflow:hidden;margin-bottom:16px;border:1px solid var(--line);box-shadow:var(--shadow);
+    background:linear-gradient(135deg, rgba(var(--heroc,224,133,63),.6), rgba(10,9,15,.35) 70%), var(--card);
+    transition:background .5s ease}
+  .hero-inner{position:relative;display:flex;align-items:center;gap:15px;padding:16px}
+  .hero-art{position:relative;width:120px;height:98px;flex:0 0 auto}
+  .hero-cover{position:absolute;left:0;top:1px;width:96px;height:96px;border-radius:10px;z-index:2;background:#0d0d13 center/cover no-repeat;box-shadow:0 10px 26px rgba(0,0,0,.55);display:grid;place-items:center;font-size:30px;cursor:pointer}
+  .hvinyl{position:absolute;right:0;top:7px;width:84px;height:84px;border-radius:50%;z-index:1;
+    background:radial-gradient(circle at 50% 50%, var(--heroc2,#e0853f) 0 15%, rgba(0,0,0,0) 15.6%),
+      repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,0) 1px 4px),
+      radial-gradient(circle at 42% 40%, #1c1c21, #050506 72%);
+    box-shadow:0 8px 20px rgba(0,0,0,.5), inset 0 0 0 1px #000; animation:spin 7s linear infinite}
+  .hvinyl::after{content:"";position:absolute;top:50%;left:50%;width:5%;aspect-ratio:1;background:#050506;border-radius:50%;transform:translate(-50%,-50%)}
+  .hero-meta{flex:1;min-width:0}
+  .hero-label{font-size:10px;font-weight:800;letter-spacing:1.6px;color:rgba(255,255,255,.72);margin-bottom:4px}
+  .hero-title{font-size:19px;font-weight:800;line-height:1.15;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.5);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .hero-artist{font-size:13px;color:rgba(255,255,255,.88);margin-top:3px;text-shadow:0 1px 5px rgba(0,0,0,.5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hero-shuffle{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:10px;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:15px;z-index:3;backdrop-filter:blur(4px)}
+  .hero-shuffle:active{background:rgba(0,0,0,.5)}
 
   .empty{text-align:center;color:var(--muted);padding:48px 20px}
   .empty .big{font-size:52px;opacity:.5;margin-bottom:10px}
@@ -259,6 +284,7 @@
   <main>
     <!-- COLECCIÓN -->
     <section class="view active" id="v-col">
+      <div id="colHero"></div>
       <div class="toolbar">
         <div class="search-wrap"><input class="input" id="colSearch" placeholder="Buscar en mi colección…"></div>
         <select class="input" id="colSort" style="width:auto;flex:0 0 auto">
@@ -445,7 +471,40 @@ function updateViewBtn(){
   b.title = state.colView==='grid' ? 'Ver como lista' : 'Ver como grilla';
 }
 
+/* ---------- Destacado (hero) ---------- */
+let heroRec=null, heroColorId=null, heroColorVal=null;
+function ensureHero(){
+  if(!collection.length){ heroRec=null; return; }
+  if(!heroRec || !collection.find(r=>r.id===heroRec.id)) heroRec=collection[Math.floor(Math.random()*collection.length)];
+}
+function shuffleHero(){
+  if(collection.length<2) return;
+  let n=heroRec; while(n===heroRec) n=collection[Math.floor(Math.random()*collection.length)];
+  heroRec=n; renderHero();
+}
+function renderHero(){
+  const h=$('#colHero'); ensureHero();
+  if(!heroRec){ h.innerHTML=''; return; }
+  const r=heroRec; const sub=[r.artist, r.year].filter(Boolean).join(' · ');
+  h.innerHTML=`<div class="hero" id="heroCard"><div class="hero-inner">
+    <div class="hero-art"><div class="hvinyl" id="heroVinyl"></div>
+      <div class="hero-cover" id="heroCover" style="${coverStyle(r)}">${r.cover?'':'&#9835;'}</div></div>
+    <div class="hero-meta"><div class="hero-label">DESTACADO</div>
+      <div class="hero-title">${esc(r.title||'(sin título)')}</div>
+      <div class="hero-artist">${esc(sub)}</div></div>
+    <button class="hero-shuffle" id="heroShuffle" title="Otro disco">&#128256;</button>
+  </div></div>`;
+  $('#heroCover').onclick=()=>openDetail(r,false);
+  $('#heroShuffle').onclick=(e)=>{ e.stopPropagation(); shuffleHero(); };
+  const apply=(rgb)=>{ if(!rgb) return; const card=$('#heroCard'), vn=$('#heroVinyl');
+    if(card) card.style.setProperty('--heroc', `${rgb[0]},${rgb[1]},${rgb[2]}`);
+    if(vn) vn.style.setProperty('--heroc2', `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`); };
+  if(heroColorId===r.id && heroColorVal){ apply(heroColorVal); }
+  else { extractColor(r.cover, rgb=>{ if(rgb){ heroColorId=r.id; heroColorVal=rgb; } apply(rgb); }); }
+}
+
 function renderCollection(){
+  renderHero();
   const q=($('#colSearch').value||'').toLowerCase().trim();
   // filters by genre
   const genres={};
@@ -482,7 +541,7 @@ function renderCollection(){
   if(!list.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#128269;</div><h3>Sin resultados</h3><p>Probá con otro texto o filtro.</p></div>`; return; }
   const asList = state.colView==='list';
   g.className = asList?'list':'grid'; g.innerHTML='';
-  list.forEach(r=>g.appendChild(asList?discRow(r,false):discCard(r,false)));
+  list.forEach((r,i)=>{ const el=asList?discRow(r,false):discCard(r,false); if(i<28) el.style.animationDelay=(i*0.028).toFixed(3)+'s'; g.appendChild(el); });
 }
 $('#colSearch').addEventListener('input',renderCollection);
 $('#colSort').addEventListener('change',e=>{state.colSort=e.target.value;renderCollection();});
