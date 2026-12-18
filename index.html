@@ -171,6 +171,25 @@
   .yt{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
   .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .yt-link{display:inline-block;margin-top:9px;font-size:13px;font-weight:600}
+  /* Tapa + vinilo girando */
+  .det-art{position:relative;display:flex;align-items:center;justify-content:center;width:min(90%,340px);margin:6px auto 22px;aspect-ratio:1.3/1}
+  .det-art .cover-sq{position:absolute;left:0;width:71%;aspect-ratio:1;z-index:2;border-radius:12px;
+    background:#0d0d13 center/cover no-repeat;box-shadow:0 14px 36px rgba(0,0,0,.6);display:grid;place-items:center}
+  .det-art .cover-sq .ph-note{font-size:48px;opacity:.4}
+  .det-art .vinyl{position:absolute;right:0;width:63%;aspect-ratio:1;border-radius:50%;z-index:1;
+    background:
+      radial-gradient(circle at 50% 50%, var(--lab,#e0853f) 0 14%, rgba(0,0,0,0) 14.6%),
+      repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.055) 0 1px, rgba(0,0,0,0) 1px 4px),
+      radial-gradient(circle at 42% 40%, #1c1c21, #050506 72%);
+    box-shadow:0 12px 30px rgba(0,0,0,.55), inset 0 0 0 1px #000;
+    animation:spin 7s linear infinite}
+  .det-art .vinyl::after{content:"";position:absolute;top:50%;left:50%;width:4.5%;aspect-ratio:1;background:#050506;border-radius:50%;transform:translate(-50%,-50%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){ .det-art .vinyl{animation:none} }
+  /* Lightbox tapa */
+  .lightbox{position:fixed;inset:0;z-index:100;display:none;background:rgba(0,0,0,.93);align-items:center;justify-content:center;padding:18px;cursor:zoom-out}
+  .lightbox.open{display:flex;animation:fade .2s ease}
+  .lightbox img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
   .tags{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:16px}
   .tag{background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:12px;padding:5px 11px;border-radius:20px}
   .tag.hl{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
@@ -324,6 +343,8 @@
   <div class="scan-frame"></div>
   <div class="scan-status" id="scanStatus"></div>
 </div>
+
+<div class="lightbox" id="lightbox"><img id="lightboxImg" alt="Carátula"></div>
 
 <div class="toast" id="toast"></div>
 
@@ -669,6 +690,7 @@ async function importRelease(id, fallbackCover){
    ============================================================ */
 let modalStack=[];
 function openModal(title, bodyHTML, footEls){
+  const sh=document.querySelector('.sheet'); if(sh) sh.style.background='';  // limpiar fondo dinámico
   $('#shTitle').textContent=title;
   $('#shBody').innerHTML=bodyHTML;
   const f=$('#shFoot'); f.innerHTML=''; (footEls||[]).forEach(e=>f.appendChild(e));
@@ -677,9 +699,23 @@ function openModal(title, bodyHTML, footEls){
   $('#shBody').scrollTop=0;
   return $('#shBody');
 }
-function closeModal(){ $('#modal').classList.remove('open'); }
+function closeModal(){ $('#modal').classList.remove('open'); const sh=document.querySelector('.sheet'); if(sh) sh.style.background=''; }
+// Extrae el color promedio de una tapa para el fondo dinámico (usa el proxy, que permite CORS)
+function extractColor(src, cb){
+  if(!src){ cb(null); return; }
+  const img=new Image(); img.crossOrigin='anonymous';
+  img.onload=()=>{ try{
+    const c=document.createElement('canvas'); c.width=c.height=20; const x=c.getContext('2d');
+    x.drawImage(img,0,0,20,20); const d=x.getImageData(0,0,20,20).data;
+    let r=0,g=0,b=0,n=0; for(let i=0;i<d.length;i+=4){ if(d[i+3]<128) continue; r+=d[i];g+=d[i+1];b+=d[i+2];n++; }
+    cb(n?[Math.round(r/n),Math.round(g/n),Math.round(b/n)]:null);
+  }catch(e){ cb(null); } };
+  img.onerror=()=>cb(null);
+  img.src=imgUrl(src);
+}
 $('#modalBack').addEventListener('click',closeModal);
 $('#shClose').addEventListener('click',closeModal);
+$('#lightbox').addEventListener('click',()=>$('#lightbox').classList.remove('open'));
 
 function openDetail(rec, isWish){
   const tags=[];
@@ -706,7 +742,10 @@ function openDetail(rec, isWish){
     ytSec=`<button class="btn sec" id="ytBtn" style="margin-bottom:12px">&#9654; Escuchar en YouTube</button>`;
   }
   const body=`
-    <div class="det-cover" style="${coverStyle(rec)}">${rec.cover?'':'&#9835;'}</div>
+    <div class="det-art">
+      <div class="vinyl" id="detVinyl"></div>
+      <div class="cover-sq" id="detCover" style="${coverStyle(rec)}">${rec.cover?'':'<span class="ph-note">&#9835;</span>'}</div>
+    </div>
     <div class="det-title">${esc(rec.title||'(sin título)')}</div>
     <div class="det-artist">${esc(rec.artist||'')}</div>
     <div class="tags">${tags.join('')}</div>
@@ -719,6 +758,17 @@ function openDetail(rec, isWish){
   if(isWish){ const mv=document.createElement('button'); mv.className='btn'; mv.textContent='Ya lo tengo →'; mv.onclick=()=>moveToCollection(rec); foot.unshift(mv); }
   openModal(rec.artist||'Disco', body, foot);
   const yb=$('#ytBtn'); if(yb) yb.onclick=()=>window.open(ytSearchUrl(rec),'_blank','noopener');
+  // tapa a pantalla completa (zoom)
+  const cv=$('#detCover');
+  if(cv && rec.cover){ cv.style.cursor='zoom-in'; cv.onclick=()=>{ $('#lightboxImg').src=imgUrl(rec.cover); $('#lightbox').classList.add('open'); }; }
+  // fondo dinámico + color del sello del vinilo según la tapa
+  extractColor(rec.cover, rgb=>{
+    if(!rgb) return;
+    const [r,g,b]=rgb;
+    const sh=document.querySelector('.sheet');
+    if(sh) sh.style.background=`linear-gradient(180deg, rgb(${Math.round(r*.5)},${Math.round(g*.5)},${Math.round(b*.5)}) 0%, var(--bg2) 46%)`;
+    const vn=$('#detVinyl'); if(vn) vn.style.setProperty('--lab', `rgb(${r},${g},${b})`);
+  });
 }
 function money(v){ v=(''+v).trim(); if(!v)return ''; return /^[0-9.,]+$/.test(v)?(currency+' '+v):v; }
 // YouTube helpers: extraer id de video de forma segura, y armar búsqueda del álbum
