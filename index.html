@@ -168,6 +168,9 @@
     background:#0d0d13 center/cover no-repeat;box-shadow:var(--shadow);display:grid;place-items:center;font-size:60px}
   .det-title{font-size:21px;font-weight:800;text-align:center;line-height:1.2}
   .det-artist{text-align:center;color:var(--muted);margin-top:3px;margin-bottom:14px}
+  .yt{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+  .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .yt-link{display:inline-block;margin-top:9px;font-size:13px;font-weight:600}
   .tags{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:16px}
   .tag{background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:12px;padding:5px 11px;border-radius:20px}
   .tag.hl{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
@@ -196,6 +199,30 @@
   .list-link{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);font-size:15px}
   .list-link .ic{font-size:20px;width:24px;text-align:center}
   .list-link .ch{margin-left:auto;color:var(--muted2)}
+  /* ---------- List view ---------- */
+  .list{display:flex;flex-direction:column;gap:9px}
+  .disc-row{display:flex;gap:11px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;align-items:center}
+  .disc-row:active{transform:scale(.99)}
+  .disc-row .rcov{width:54px;height:54px;border-radius:8px;background:#0d0d13 center/cover no-repeat;flex:0 0 auto;display:grid;place-items:center;font-size:20px;opacity:.95}
+  .disc-row .rinfo{flex:1;min-width:0}
+  .disc-row .rt{font-weight:700;font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .disc-row .ra{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .disc-row .rmeta{font-size:11px;color:var(--muted2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .disc-row .rval{font-size:12.5px;font-weight:700;color:var(--accent);flex:0 0 auto;text-align:right;padding-left:6px}
+
+  /* ---------- Scanner ---------- */
+  .scanner{position:fixed;inset:0;z-index:90;display:none;background:#000;flex-direction:column}
+  .scanner.open{display:flex}
+  .scanner .scan-top{display:flex;align-items:center;gap:12px;padding:calc(var(--safe-top) + 12px) 16px 12px;color:#fff;position:relative;z-index:3}
+  .scanner .scan-top span{font-weight:700;font-size:15px}
+  .scanner video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;background:#000}
+  .scan-frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:76%;max-width:340px;height:160px;
+    border:2px solid rgba(255,255,255,.85);border-radius:16px;z-index:2;box-shadow:0 0 0 2000px rgba(0,0,0,.45)}
+  .scan-frame::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:2px;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:scanline 1.8s ease-in-out infinite}
+  @keyframes scanline{0%,100%{top:14px}50%{top:calc(100% - 14px)}}
+  .scan-status{position:absolute;left:0;right:0;bottom:calc(36px + var(--safe-bot));text-align:center;color:#fff;font-size:14px;z-index:3;padding:0 24px;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  .scanner .close-x{background:rgba(255,255,255,.15);color:#fff;border:none}
+
   .toast{position:fixed;bottom:calc(84px + var(--safe-bot));left:50%;transform:translateX(-50%);
     background:#2e2d42;color:#fff;border:1px solid var(--line);padding:11px 18px;border-radius:30px;font-size:13.5px;
     z-index:80;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap}
@@ -220,7 +247,9 @@
           <option value="artist">Artista</option>
           <option value="title">Álbum</option>
           <option value="year">Año</option>
+          <option value="value">Valor</option>
         </select>
+        <button class="icon-btn" id="colView" title="Cambiar vista">&#9776;</button>
       </div>
       <div class="filters" id="colFilters"></div>
       <div id="colGrid"></div>
@@ -237,6 +266,7 @@
           <div class="search-wrap"><input class="input" id="dgQuery" placeholder="Artista, álbum, código…" enterkeyhint="search"></div>
           <button class="btn sm" id="dgGo" style="flex:0 0 auto">Buscar</button>
         </div>
+        <button class="btn sec" id="scanBtn" style="margin-bottom:14px">&#128247; Escanear código de barras</button>
         <div id="dgDest" class="seg inline" style="margin-bottom:14px">
           <button class="active" data-dest="collection">&#9835; A mi colección</button>
           <button data-dest="wishlist">&#9734; A wishlist</button>
@@ -285,6 +315,16 @@
   </div>
 </div>
 
+<div class="scanner" id="scanner">
+  <div class="scan-top">
+    <button class="close-x" id="scanClose">&times;</button>
+    <span>Escanear código de barras</span>
+  </div>
+  <video id="scanVideo" playsinline muted autoplay></video>
+  <div class="scan-frame"></div>
+  <div class="scan-status" id="scanStatus"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -306,7 +346,7 @@ let wishlist   = load(LS.wish, []);
 let token      = localStorage.getItem(LS.tok) || '';
 let currency   = localStorage.getItem(LS.cur) || 'Gs';
 
-let state = { view:'v-col', colFilter:'all', colSort:'added', dgDest:'collection', addMode:'search' };
+let state = { view:'v-col', colFilter:'all', colSort:'added', dgDest:'collection', addMode:'search', colView:(localStorage.getItem('vinoteca.view')||'grid') };
 
 /* ---------- helpers ---------- */
 function load(k, def){ try{ return JSON.parse(localStorage.getItem(k)) ?? def; }catch(e){ return def; } }
@@ -363,6 +403,26 @@ function discCard(rec, isWish){
   d.addEventListener('click',()=>openDetail(rec, isWish));
   return d;
 }
+function discRow(rec, isWish){
+  const d=document.createElement('div');
+  d.className='disc-row';
+  const meta=[rec.year, rec.format?rec.format.split('·')[0].trim():'', (rec.genres||[])[0]].filter(Boolean).join(' · ');
+  d.innerHTML = `
+    <div class="rcov" style="${coverStyle(rec)}">${rec.cover?'':'&#9835;'}</div>
+    <div class="rinfo">
+      <div class="rt">${esc(rec.title||'(sin título)')}</div>
+      <div class="ra">${esc(rec.artist||'')}</div>
+      ${meta?`<div class="rmeta">${esc(meta)}</div>`:''}
+    </div>
+    ${rec.value?`<div class="rval">${esc(money(rec.value))}</div>`:''}`;
+  d.addEventListener('click',()=>openDetail(rec, isWish));
+  return d;
+}
+function updateViewBtn(){
+  const b=$('#colView'); if(!b) return;
+  b.innerHTML = state.colView==='grid' ? '&#9776;' : '&#9638;';
+  b.title = state.colView==='grid' ? 'Ver como lista' : 'Ver como grilla';
+}
 
 function renderCollection(){
   const q=($('#colSearch').value||'').toLowerCase().trim();
@@ -380,10 +440,12 @@ function renderCollection(){
   if(q) list=list.filter(r=>((r.title||'')+' '+(r.artist||'')+' '+(r.label||'')).toLowerCase().includes(q));
 
   const s=state.colSort;
+  const numVal=x=>parseFloat((''+(x.value||'')).replace(/[^0-9.]/g,''))||0;
   list.sort((a,b)=>{
     if(s==='artist') return (a.artist||'').localeCompare(b.artist||'');
     if(s==='title') return (a.title||'').localeCompare(b.title||'');
     if(s==='year') return (parseInt(b.year)||0)-(parseInt(a.year)||0);
+    if(s==='value') return numVal(b)-numVal(a);
     return (b.added||0)-(a.added||0);
   });
 
@@ -397,11 +459,13 @@ function renderCollection(){
     return;
   }
   if(!list.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#128269;</div><h3>Sin resultados</h3><p>Probá con otro texto o filtro.</p></div>`; return; }
-  g.className='grid'; g.innerHTML='';
-  list.forEach(r=>g.appendChild(discCard(r,false)));
+  const asList = state.colView==='list';
+  g.className = asList?'list':'grid'; g.innerHTML='';
+  list.forEach(r=>g.appendChild(asList?discRow(r,false):discCard(r,false)));
 }
 $('#colSearch').addEventListener('input',renderCollection);
 $('#colSort').addEventListener('change',e=>{state.colSort=e.target.value;renderCollection();});
+$('#colView').addEventListener('click',()=>{ state.colView = state.colView==='grid'?'list':'grid'; localStorage.setItem('vinoteca.view',state.colView); updateViewBtn(); renderCollection(); });
 
 /* ============================================================
    WISHLIST
@@ -456,24 +520,28 @@ async function dgSearch(q){
     const data=await dgFetch(`${DG}/database/search?type=release&per_page=25&q=`+encodeURIComponent(q));
     const items=(data.results||[]);
     if(!items.length){ box.innerHTML='<div class="empty"><div class="big">&#128269;</div><h3>Nada encontrado</h3><p>Probá con otro término, o cargalo manual.</p></div>'; return; }
-    box.innerHTML='';
-    items.forEach(it=>{
-      const title=it.title||'';
-      const thumb = it.cover_image || it.thumb || '';   // cover_image es la tapa real; thumb suele venir vacío
-      const parts=[]; if(it.year)parts.push(it.year); if(it.format)parts.push([].concat(it.format).slice(0,2).join(', ')); if(it.label)parts.push([].concat(it.label)[0]);
-      const el=document.createElement('div'); el.className='res';
-      el.innerHTML=`<div class="th" style="${thumb?`background-image:url('${esc(imgUrl(thumb))}')`:''}">${thumb?'':'&#9835;'}</div>
-        <div class="info"><div class="t">${esc(title)}</div><div class="s">${esc(parts.join(' · '))}</div></div>
-        <button class="add">+</button>`;
-      el.querySelector('.add').addEventListener('click',(ev)=>{ev.stopPropagation();importRelease(it.id,thumb);});
-      el.addEventListener('click',()=>importRelease(it.id,thumb));
-      box.appendChild(el);
-    });
-  }catch(e){
-    if(e.message==='AUTH'){ showTokenNeeded(true); }
-    else if(e.message==='RATE'){ box.innerHTML='<div class="note">Discogs está limitando las consultas (muchas seguidas). Esperá unos segundos y probá de nuevo.</div>'; }
-    else { box.innerHTML=`<div class="note"><b>No se pudo conectar con Discogs.</b> Revisá tu conexión. Si estás sin internet, podés cargar el disco manualmente desde la pestaña “Carga manual”.</div>`; }
-  }
+    renderResults(items, box);
+  }catch(e){ dgError(e, box); }
+}
+function renderResults(items, box){
+  box.innerHTML='';
+  items.forEach(it=>{
+    const title=it.title||'';
+    const thumb = it.cover_image || it.thumb || '';   // cover_image es la tapa real; thumb suele venir vacío
+    const parts=[]; if(it.year)parts.push(it.year); if(it.format)parts.push([].concat(it.format).slice(0,2).join(', ')); if(it.label)parts.push([].concat(it.label)[0]);
+    const el=document.createElement('div'); el.className='res';
+    el.innerHTML=`<div class="th" style="${thumb?`background-image:url('${esc(imgUrl(thumb))}')`:''}">${thumb?'':'&#9835;'}</div>
+      <div class="info"><div class="t">${esc(title)}</div><div class="s">${esc(parts.join(' · '))}</div></div>
+      <button class="add">+</button>`;
+    el.querySelector('.add').addEventListener('click',(ev)=>{ev.stopPropagation();importRelease(it.id,thumb);});
+    el.addEventListener('click',()=>importRelease(it.id,thumb));
+    box.appendChild(el);
+  });
+}
+function dgError(e, box){
+  if(e.message==='AUTH'){ showTokenNeeded(true); }
+  else if(e.message==='RATE'){ box.innerHTML='<div class="note">Discogs está limitando las consultas (muchas seguidas). Esperá unos segundos y probá de nuevo.</div>'; }
+  else { box.innerHTML=`<div class="note"><b>No se pudo conectar con Discogs.</b> Revisá tu conexión. Si estás sin internet, podés cargar el disco manualmente desde la pestaña “Carga manual”.</div>`; }
 }
 function showTokenNeeded(invalid){
   $('#dgResults').innerHTML=`<div class="note">${invalid?'<b>El token no es válido.</b> ':'<b>Falta tu token de Discogs.</b> '}La búsqueda automática necesita un token personal (gratis, 1 minuto).<br><br>
@@ -486,6 +554,84 @@ function showTokenNeeded(invalid){
 }
 $('#dgGo').addEventListener('click',()=>dgSearch($('#dgQuery').value));
 $('#dgQuery').addEventListener('keydown',e=>{ if(e.key==='Enter')dgSearch($('#dgQuery').value); });
+
+/* -------- Búsqueda por código de barras -------- */
+async function searchByBarcode(code){
+  // asegurar estar en Agregar → Buscar
+  setView('v-add');
+  state.addMode='search';
+  $$('#v-add .seg button[data-mode]').forEach(x=>x.classList.toggle('active',x.dataset.mode==='search'));
+  $('#addSearch').style.display='block'; $('#addManual').style.display='none';
+  const box=$('#dgResults');
+  if(!token){ showTokenNeeded(); return; }
+  box.innerHTML=`<div class="loading-row"><span class="spin"></span> Buscando código <b>${esc(code)}</b> en Discogs…</div>`;
+  try{
+    const data=await dgFetch(`${DG}/database/search?type=release&per_page=25&barcode=`+encodeURIComponent(code));
+    const items=(data.results||[]);
+    if(!items.length){ box.innerHTML=`<div class="note">No encontré ningún disco con el código <b>${esc(code)}</b> en Discogs. Podés buscarlo por nombre arriba, o cargarlo a mano.</div>`; return; }
+    if(items.length===1){ importRelease(items[0].id, items[0].cover_image||items[0].thumb||''); return; }
+    box.innerHTML=`<div class="note">Código <b>${esc(code)}</b>: ${items.length} ediciones. Elegí la tuya:</div>`;
+    const wrap=document.createElement('div'); box.appendChild(wrap); renderResults(items, wrap);
+  }catch(e){ dgError(e, box); }
+}
+
+/* -------- Escáner de cámara -------- */
+let scanStream=null, scanTimer=null, zxingReader=null;
+async function openScanner(){
+  if(!token){
+    setView('v-add'); state.addMode='search';
+    $$('#v-add .seg button[data-mode]').forEach(x=>x.classList.toggle('active',x.dataset.mode==='search'));
+    $('#addSearch').style.display='block'; $('#addManual').style.display='none';
+    showTokenNeeded(); toast('Primero cargá tu token de Discogs'); return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('Tu navegador no permite usar la cámara'); return; }
+  $('#scanner').classList.add('open');
+  $('#scanStatus').textContent='Iniciando cámara…';
+  try{
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}, audio:false});
+  }catch(e){
+    $('#scanStatus').textContent='No se pudo acceder a la cámara. Dale permiso al sitio y volvé a intentar.';
+    return;
+  }
+  const v=$('#scanVideo'); v.srcObject=scanStream; try{ await v.play(); }catch(_){}
+  if('BarcodeDetector' in window){
+    let det; try{ det=new window.BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}); }catch(_){ try{ det=new window.BarcodeDetector(); }catch(e){ det=null; } }
+    if(det){
+      $('#scanStatus').textContent='Apuntá al código de barras del disco…';
+      scanTimer=setInterval(async()=>{
+        try{ const codes=await det.detect(v); if(codes&&codes.length){ onBarcode(codes[0].rawValue); } }catch(_){}
+      },350);
+      return;
+    }
+  }
+  // Fallback: ZXing
+  $('#scanStatus').textContent='Cargando lector…';
+  try{
+    const mod=await import('https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm');
+    zxingReader=new mod.BrowserMultiFormatReader();
+    $('#scanStatus').textContent='Apuntá al código de barras del disco…';
+    zxingReader.decodeFromVideoElement(v,(result)=>{ if(result){ onBarcode(result.getText()); } });
+  }catch(e){
+    $('#scanStatus').textContent='Tu navegador no soporta el escáner. Usá Chrome en Android, o cargá el disco a mano.';
+  }
+}
+let lastCode=0;
+function onBarcode(code){
+  if(!code) return;
+  const now=Date.now(); if(now-lastCode<1500) return; lastCode=now;
+  if(navigator.vibrate) try{ navigator.vibrate(60); }catch(_){}
+  closeScanner();
+  searchByBarcode(String(code).trim());
+}
+function closeScanner(){
+  $('#scanner').classList.remove('open');
+  if(scanTimer){ clearInterval(scanTimer); scanTimer=null; }
+  if(zxingReader){ try{ zxingReader.reset(); }catch(_){} zxingReader=null; }
+  if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; }
+  const v=$('#scanVideo'); if(v) v.srcObject=null;
+}
+$('#scanBtn').addEventListener('click',openScanner);
+$('#scanClose').addEventListener('click',closeScanner);
 
 async function importRelease(id, fallbackCover){
   const box=$('#dgResults');
@@ -550,11 +696,21 @@ function openDetail(rec, isWish){
     tl='<div class="det-sec"><h4>Lista de temas</h4>'+rec.tracklist.map(t=>
       `<div class="track-item"><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></div>`).join('')+'</div>';
   }
+  const vid=ytId(rec.youtube);
+  let ytSec='';
+  if(vid){
+    ytSec=`<div class="det-sec"><h4>Escuchar</h4>
+      <div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${vid}" title="YouTube" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+      <a class="yt-link" href="https://www.youtube.com/watch?v=${vid}" target="_blank" rel="noopener">Abrir en YouTube &#8599;</a></div>`;
+  } else {
+    ytSec=`<button class="btn sec" id="ytBtn" style="margin-bottom:12px">&#9654; Escuchar en YouTube</button>`;
+  }
   const body=`
     <div class="det-cover" style="${coverStyle(rec)}">${rec.cover?'':'&#9835;'}</div>
     <div class="det-title">${esc(rec.title||'(sin título)')}</div>
     <div class="det-artist">${esc(rec.artist||'')}</div>
     <div class="tags">${tags.join('')}</div>
+    ${ytSec}
     ${kv?`<div class="det-sec"><h4>Detalles</h4>${kv}</div>`:''}
     ${rec.notes?`<div class="det-sec"><h4>Notas</h4><div style="font-size:14px">${esc(rec.notes)}</div></div>`:''}
     ${tl}`;
@@ -562,8 +718,12 @@ function openDetail(rec, isWish){
   const foot=[editBtn];
   if(isWish){ const mv=document.createElement('button'); mv.className='btn'; mv.textContent='Ya lo tengo →'; mv.onclick=()=>moveToCollection(rec); foot.unshift(mv); }
   openModal(rec.artist||'Disco', body, foot);
+  const yb=$('#ytBtn'); if(yb) yb.onclick=()=>window.open(ytSearchUrl(rec),'_blank','noopener');
 }
 function money(v){ v=(''+v).trim(); if(!v)return ''; return /^[0-9.,]+$/.test(v)?(currency+' '+v):v; }
+// YouTube helpers: extraer id de video de forma segura, y armar búsqueda del álbum
+function ytId(u){ if(!u) return ''; u=(''+u).trim(); if(/^[\w-]{11}$/.test(u)) return u; const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m?m[1]:''; }
+function ytSearchUrl(rec){ const q=((rec.artist||'')+' '+(rec.title||'')+' full album').trim(); return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q); }
 
 function moveToCollection(rec){
   wishlist=wishlist.filter(r=>r.id!==rec.id); saveWish();
@@ -611,6 +771,7 @@ function openEditor(src, dest, isNew){
     </div>
     <div class="field"><label>Valor estimado (${esc(currency)})</label><input class="input" id="edValue" value="${esc(r.value)}" placeholder="opcional"></div>
     <div class="field"><label>Notas</label><textarea class="input" id="edNotes" placeholder="edición, color del vinilo, dónde lo compraste…">${esc(r.notes)}</textarea></div>
+    <div class="field"><label>Video de YouTube (opcional)</label><input class="input" id="edYoutube" value="${esc(r.youtube||'')}" placeholder="pegá el link del álbum en YouTube"><div class="hint">Si lo dejás, se escucha embebido en la ficha. Si no, igual tenés el botón de búsqueda.</div></div>
     <div class="divider"></div>
     <label style="font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:8px">LISTA DE TEMAS</label>
     <div class="tl-edit" id="edTl"></div>
@@ -648,6 +809,7 @@ function openEditor(src, dest, isNew){
     r.sleeve=$('#edSleeve').value;
     r.value=$('#edValue').value.trim();
     r.notes=$('#edNotes').value.trim();
+    r.youtube=$('#edYoutube').value.trim();
     r.tracklist=$$('#edTl .tl-row').map(row=>{ const i=$$('.input',row); return {pos:i[0].value.trim(),title:i[1].value.trim(),dur:i[2].value.trim()}; }).filter(t=>t.title||t.pos);
     delete r._suggest;
     if(!r.title && !r.artist){ toast('Poné al menos artista o álbum'); return; }
@@ -795,6 +957,7 @@ document.getElementById('g').innerHTML=D.sort((a,b)=>(a.artist||'').localeCompar
 /* ============================================================
    INIT
    ============================================================ */
+updateViewBtn();
 renderCollection();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
