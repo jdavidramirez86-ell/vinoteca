@@ -337,8 +337,15 @@ $$('nav button').forEach(b=> b.addEventListener('click',()=>setView(b.dataset.vi
 /* ============================================================
    COLECCIÓN
    ============================================================ */
+// Discogs bloquea sus imágenes al mostrarse desde otro sitio; las pasamos por
+// un proxy que las reenvía sin bloqueo. Las fotos subidas a mano (data:) van directas.
+function imgUrl(u){
+  if(!u) return '';
+  if(u.indexOf('data:')===0) return u;
+  return 'https://images.weserv.nl/?url='+encodeURIComponent(u.replace(/^https?:\/\//,''));
+}
 function coverStyle(rec){
-  if(rec.cover) return `background-image:url("${esc(rec.cover)}")`;
+  if(rec.cover) return `background-image:url("${esc(imgUrl(rec.cover))}")`;
   return '';
 }
 function discCard(rec, isWish){
@@ -454,7 +461,7 @@ async function dgSearch(q){
       const title=it.title||'';
       const parts=[]; if(it.year)parts.push(it.year); if(it.format)parts.push([].concat(it.format).slice(0,2).join(', ')); if(it.label)parts.push([].concat(it.label)[0]);
       const el=document.createElement('div'); el.className='res';
-      el.innerHTML=`<div class="th" style="${it.thumb?`background-image:url("${esc(it.thumb)}")`:''}">${it.thumb?'':'&#9835;'}</div>
+      el.innerHTML=`<div class="th" style="${it.thumb?`background-image:url("${esc(imgUrl(it.thumb))}")`:''}">${it.thumb?'':'&#9835;'}</div>
         <div class="info"><div class="t">${esc(title)}</div><div class="s">${esc(parts.join(' · '))}</div></div>
         <button class="add">+</button>`;
       el.querySelector('.add').addEventListener('click',(ev)=>{ev.stopPropagation();importRelease(it.id);});
@@ -775,9 +782,10 @@ function shareTemplate(json){
 .m{padding:7px 8px}.t{font-size:12.5px;font-weight:700;line-height:1.2}.a{font-size:11px;color:#a6a3b8;margin-top:2px}</style></head>
 <body><div class="wrap"><h1>&#9835; Mi colección de vinilos</h1><div class="sub" id="sub"></div><div class="g" id="g"></div></div>
 <script>const D=${json};const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+var P=function(u){return !u?'':u.indexOf('data:')===0?u:'https://images.weserv.nl/?url='+encodeURIComponent(u.split('://').pop());};
 document.getElementById('sub').textContent=D.length+' discos';
 document.getElementById('g').innerHTML=D.sort((a,b)=>(a.artist||'').localeCompare(b.artist||'')).map(r=>
-'<div class="c"><div class="cv" style="'+(r.cover?'background-image:url(\\''+esc(r.cover)+'\\')':'')+'">'+(r.cover?'':'&#9835;')+'</div><div class="m"><div class="t">'+esc(r.title)+'</div><div class="a">'+esc(r.artist)+(r.year?' · '+esc(r.year):'')+'</div></div></div>').join('');
+'<div class="c"><div class="cv" style="'+(r.cover?'background-image:url(\\''+esc(P(r.cover))+'\\')':'')+'">'+(r.cover?'':'&#9835;')+'</div><div class="m"><div class="t">'+esc(r.title)+'</div><div class="a">'+esc(r.artist)+(r.year?' · '+esc(r.year):'')+'</div></div></div>').join('');
 <\/script></body></html>`;
 }
 
