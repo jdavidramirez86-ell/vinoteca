@@ -345,7 +345,7 @@ function imgUrl(u){
   return 'https://images.weserv.nl/?url='+encodeURIComponent(u.replace(/^https?:\/\//,''));
 }
 function coverStyle(rec){
-  if(rec.cover) return `background-image:url("${esc(imgUrl(rec.cover))}")`;
+  if(rec.cover) return `background-image:url('${esc(imgUrl(rec.cover))}')`;
   return '';
 }
 function discCard(rec, isWish){
@@ -459,13 +459,14 @@ async function dgSearch(q){
     box.innerHTML='';
     items.forEach(it=>{
       const title=it.title||'';
+      const thumb = it.cover_image || it.thumb || '';   // cover_image es la tapa real; thumb suele venir vacío
       const parts=[]; if(it.year)parts.push(it.year); if(it.format)parts.push([].concat(it.format).slice(0,2).join(', ')); if(it.label)parts.push([].concat(it.label)[0]);
       const el=document.createElement('div'); el.className='res';
-      el.innerHTML=`<div class="th" style="${it.thumb?`background-image:url("${esc(imgUrl(it.thumb))}")`:''}">${it.thumb?'':'&#9835;'}</div>
+      el.innerHTML=`<div class="th" style="${thumb?`background-image:url('${esc(imgUrl(thumb))}')`:''}">${thumb?'':'&#9835;'}</div>
         <div class="info"><div class="t">${esc(title)}</div><div class="s">${esc(parts.join(' · '))}</div></div>
         <button class="add">+</button>`;
-      el.querySelector('.add').addEventListener('click',(ev)=>{ev.stopPropagation();importRelease(it.id);});
-      el.addEventListener('click',()=>importRelease(it.id));
+      el.querySelector('.add').addEventListener('click',(ev)=>{ev.stopPropagation();importRelease(it.id,thumb);});
+      el.addEventListener('click',()=>importRelease(it.id,thumb));
       box.appendChild(el);
     });
   }catch(e){
@@ -486,13 +487,15 @@ function showTokenNeeded(invalid){
 $('#dgGo').addEventListener('click',()=>dgSearch($('#dgQuery').value));
 $('#dgQuery').addEventListener('keydown',e=>{ if(e.key==='Enter')dgSearch($('#dgQuery').value); });
 
-async function importRelease(id){
+async function importRelease(id, fallbackCover){
   const box=$('#dgResults');
   const prev=box.innerHTML;
   box.insertAdjacentHTML('afterbegin','<div class="loading-row" id="imp"><span class="spin"></span> Trayendo datos del disco…</div>');
   try{
     const rel=await dgFetch(`${DG}/releases/${id}`);
-    let cover = (rel.images&&rel.images[0]&&(rel.images[0].uri||rel.images[0].resource_url)) || '';
+    const imgs = rel.images||[];
+    const prim = imgs.find(i=>i.type==='primary') || imgs[0];
+    let cover = (prim && (prim.uri||prim.resource_url)) || fallbackCover || '';
     const rec={
       id:uid(), discogsId:id, added:Date.now(),
       title: rel.title||'',
