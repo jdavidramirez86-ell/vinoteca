@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1a2a">
+<title>Mi Vinoteca</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<style>
+  :root{
+    --bg:#15141f; --bg2:#1b1a2a; --card:#232234; --card2:#2b2a3f;
+    --line:#35344a; --txt:#f3f1f6; --muted:#a6a3b8; --muted2:#78768c;
+    --accent:#e0853f; --accent2:#e86a46; --accent-soft:#3a2a22;
+    --good:#4cc08a; --warn:#e0a53f; --bad:#e05a5a;
+    --radius:16px; --shadow:0 6px 24px rgba(0,0,0,.35);
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bot:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:linear-gradient(180deg,#1a1826,#141320 40%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    font-size:15px; line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior-y:none;
+  }
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:15px}
+  a{color:var(--accent)}
+
+  /* ---------- Layout ---------- */
+  #app{max-width:720px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+  header{
+    position:sticky;top:0;z-index:30;
+    padding:calc(var(--safe-top) + 12px) 16px 12px;
+    background:linear-gradient(180deg,rgba(21,20,31,.96),rgba(21,20,31,.82));
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:12px;
+  }
+  header .logo{width:30px;height:30px;border-radius:50%;flex:0 0 auto;
+    background:radial-gradient(circle at 35% 35%,#2a2a30,#070708 70%);
+    display:grid;place-items:center;box-shadow:inset 0 0 0 1px #000}
+  header .logo::after{content:"";width:11px;height:11px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,var(--accent),var(--accent2))}
+  header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px;flex:1}
+  header h1 small{display:block;font-size:11px;color:var(--muted2);font-weight:500;letter-spacing:0}
+  .icon-btn{background:var(--card);border:1px solid var(--line);color:var(--txt);
+    width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex:0 0 auto}
+  .icon-btn:active{background:var(--card2)}
+
+  main{flex:1;padding:16px 16px 96px}
+  .view{display:none;animation:fade .25s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* ---------- Bottom nav ---------- */
+  nav{position:fixed;bottom:0;left:0;right:0;z-index:30;
+    display:flex;justify-content:center;
+    padding-bottom:var(--safe-bot);
+    background:linear-gradient(0deg,rgba(18,17,27,.98),rgba(18,17,27,.86));
+    backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+  nav .inner{display:flex;max-width:720px;width:100%}
+  nav button{flex:1;background:none;border:none;color:var(--muted2);
+    padding:9px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600}
+  nav button .ic{font-size:21px;line-height:1}
+  nav button.active{color:var(--accent)}
+
+  /* ---------- Buttons / inputs ---------- */
+  .btn{background:var(--accent);color:#1a1205;border:none;border-radius:12px;
+    padding:12px 16px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%}
+  .btn:active{filter:brightness(.92)}
+  .btn.sec{background:var(--card);color:var(--txt);border:1px solid var(--line)}
+  .btn.ghost{background:none;color:var(--muted);border:1px solid var(--line)}
+  .btn.danger{background:none;color:var(--bad);border:1px solid #543}
+  .btn.sm{padding:8px 12px;font-size:13px;width:auto;border-radius:10px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600;letter-spacing:.2px}
+  .input,select.input,textarea.input{width:100%;background:var(--card);border:1px solid var(--line);
+    color:var(--txt);border-radius:11px;padding:11px 12px;outline:none}
+  .input:focus{border-color:var(--accent)}
+  textarea.input{resize:vertical;min-height:64px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1;min-width:0}
+
+  /* ---------- Collection grid ---------- */
+  .toolbar{display:flex;gap:9px;margin-bottom:14px;align-items:center}
+  .search-wrap{position:relative;flex:1}
+  .search-wrap .input{padding-left:36px}
+  .search-wrap::before{content:"\1F50D";position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.6;font-size:14px}
+  .count-chip{font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);
+    padding:6px 10px;border-radius:20px;white-space:nowrap}
+  .filters{display:flex;gap:7px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px;-webkit-overflow-scrolling:touch}
+  .filters::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap;background:var(--card);border:1px solid var(--line);color:var(--muted);
+    padding:7px 13px;border-radius:20px;font-size:13px;font-weight:600}
+  .chip.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+  @media(max-width:380px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(min-width:560px){.grid{grid-template-columns:repeat(4,1fr)}}
+  .disc{background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line);position:relative}
+  .disc:active{transform:scale(.97);transition:transform .1s}
+  .cover{aspect-ratio:1;background:#0d0d13 center/cover no-repeat;display:block;position:relative}
+  .cover .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;opacity:.25}
+  .disc .meta{padding:7px 8px 9px}
+  .disc .t{font-size:12.5px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .disc .a{font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .disc .yr{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:7px;backdrop-filter:blur(2px)}
+  .disc .wl-badge{position:absolute;top:6px;left:6px;font-size:13px}
+
+  .empty{text-align:center;color:var(--muted);padding:48px 20px}
+  .empty .big{font-size:52px;opacity:.5;margin-bottom:10px}
+  .empty h3{color:var(--txt);margin:0 0 6px;font-size:17px}
+
+  /* ---------- Add view ---------- */
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px}
+  .seg button{flex:1;background:none;border:none;color:var(--muted);padding:9px;border-radius:9px;font-weight:700;font-size:13.5px}
+  .seg button.active{background:var(--accent);color:#1a1205}
+  .res{display:flex;gap:11px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;align-items:center}
+  .res .th{width:56px;height:56px;border-radius:8px;background:#0d0d13 center/cover no-repeat;flex:0 0 auto;display:grid;place-items:center;font-size:22px}
+  .res .info{flex:1;min-width:0}
+  .res .info .t{font-weight:700;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .res .info .s{font-size:12px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .res .add{flex:0 0 auto;width:34px;height:34px;border-radius:9px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--accent);font-size:20px;display:grid;place-items:center}
+
+  .note{background:var(--accent-soft);border:1px solid #5a3f2a;color:#f0c9a8;border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:16px}
+  .note b{color:#ffd9b8}
+  .spin{display:inline-block;width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-4px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .loading-row{text-align:center;color:var(--muted);padding:24px}
+
+  /* ---------- Stats ---------- */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:18px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .stat .n{font-size:26px;font-weight:800;color:var(--accent);line-height:1}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:5px}
+  .bars{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 15px 6px;margin-bottom:16px}
+  .bars h3{margin:0 0 12px;font-size:14px}
+  .bar{margin-bottom:11px}
+  .bar .top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
+  .bar .top .v{color:var(--muted)}
+  .bar .track{height:8px;background:var(--bg2);border-radius:6px;overflow:hidden}
+  .bar .fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px}
+
+  /* ---------- Modal ---------- */
+  .modal{position:fixed;inset:0;z-index:50;display:none}
+  .modal.open{display:block}
+  .modal .back{position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(2px)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;max-height:94vh;max-width:720px;margin:0 auto;
+    background:var(--bg2);border-radius:20px 20px 0 0;border-top:1px solid var(--line);
+    display:flex;flex-direction:column;animation:up .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  .sheet .grab{width:38px;height:4px;background:var(--line);border-radius:3px;margin:9px auto 2px}
+  .sheet .sh-head{display:flex;align-items:center;gap:10px;padding:8px 16px 12px;border-bottom:1px solid var(--line)}
+  .sheet .sh-head h2{font-size:16px;margin:0;flex:1}
+  .sheet .sh-body{overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+  .sheet .sh-foot{padding:12px 16px calc(12px + var(--safe-bot));border-top:1px solid var(--line);display:flex;gap:10px}
+  .close-x{background:var(--card);border:1px solid var(--line);color:var(--txt);width:32px;height:32px;border-radius:10px;font-size:17px}
+
+  /* ---------- Detail ---------- */
+  .det-cover{width:100%;aspect-ratio:1;max-width:260px;margin:0 auto 16px;border-radius:14px;
+    background:#0d0d13 center/cover no-repeat;box-shadow:var(--shadow);display:grid;place-items:center;font-size:60px}
+  .det-title{font-size:21px;font-weight:800;text-align:center;line-height:1.2}
+  .det-artist{text-align:center;color:var(--muted);margin-top:3px;margin-bottom:14px}
+  .tags{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:16px}
+  .tag{background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:12px;padding:5px 11px;border-radius:20px}
+  .tag.hl{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .det-sec{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:12px}
+  .det-sec h4{margin:0 0 10px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;gap:12px}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--muted)}
+  .kv .v{text-align:right;font-weight:600}
+  .track-item{display:flex;gap:10px;padding:6px 0;font-size:14px;border-bottom:1px solid var(--line)}
+  .track-item:last-child{border-bottom:none}
+  .track-item .pos{color:var(--muted2);min-width:30px;font-size:12px;padding-top:1px}
+  .track-item .tt{flex:1}
+  .track-item .dur{color:var(--muted);font-size:12px}
+
+  /* editable tracklist */
+  .tl-edit .tl-row{display:flex;gap:7px;margin-bottom:7px}
+  .tl-edit .tl-row .p{width:52px;flex:0 0 auto}
+  .tl-edit .tl-row .d{width:62px;flex:0 0 auto}
+  .tl-edit .tl-row .x{width:36px;flex:0 0 auto;background:var(--card);border:1px solid var(--line);color:var(--bad);border-radius:9px}
+  .cover-pick{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+  .cover-pick .cp{width:76px;height:76px;border-radius:10px;background:#0d0d13 center/cover no-repeat;flex:0 0 auto;display:grid;place-items:center;font-size:28px;border:1px solid var(--line)}
+  .hint{font-size:11.5px;color:var(--muted2);margin-top:5px}
+  .seg.inline{margin-bottom:0}
+  .divider{height:1px;background:var(--line);margin:18px 0}
+  .list-link{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);font-size:15px}
+  .list-link .ic{font-size:20px;width:24px;text-align:center}
+  .list-link .ch{margin-left:auto;color:var(--muted2)}
+  .toast{position:fixed;bottom:calc(84px + var(--safe-bot));left:50%;transform:translateX(-50%);
+    background:#2e2d42;color:#fff;border:1px solid var(--line);padding:11px 18px;border-radius:30px;font-size:13.5px;
+    z-index:80;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"></div>
+    <h1>Mi Vinoteca <small id="subcount">tu colección de vinilos</small></h1>
+    <button class="icon-btn" id="btnSettings" title="Ajustes">&#9881;</button>
+  </header>
+
+  <main>
+    <!-- COLECCIÓN -->
+    <section class="view active" id="v-col">
+      <div class="toolbar">
+        <div class="search-wrap"><input class="input" id="colSearch" placeholder="Buscar en mi colección…"></div>
+        <select class="input" id="colSort" style="width:auto;flex:0 0 auto">
+          <option value="added">Recientes</option>
+          <option value="artist">Artista</option>
+          <option value="title">Álbum</option>
+          <option value="year">Año</option>
+        </select>
+      </div>
+      <div class="filters" id="colFilters"></div>
+      <div id="colGrid"></div>
+    </section>
+
+    <!-- AGREGAR -->
+    <section class="view" id="v-add">
+      <div class="seg">
+        <button class="active" data-mode="search">Buscar en Discogs</button>
+        <button data-mode="manual">Carga manual</button>
+      </div>
+      <div id="addSearch">
+        <div class="toolbar">
+          <div class="search-wrap"><input class="input" id="dgQuery" placeholder="Artista, álbum, código…" enterkeyhint="search"></div>
+          <button class="btn sm" id="dgGo" style="flex:0 0 auto">Buscar</button>
+        </div>
+        <div id="dgDest" class="seg inline" style="margin-bottom:14px">
+          <button class="active" data-dest="collection">&#9835; A mi colección</button>
+          <button data-dest="wishlist">&#9734; A wishlist</button>
+        </div>
+        <div id="dgResults"></div>
+      </div>
+      <div id="addManual" style="display:none">
+        <p style="color:var(--muted);font-size:13.5px;margin-top:0">Cargá un disco a mano (útil si no está en Discogs o no tenés internet).</p>
+        <button class="btn" id="manualNew">+ Nuevo disco manual</button>
+      </div>
+    </section>
+
+    <!-- WISHLIST -->
+    <section class="view" id="v-wish">
+      <div class="toolbar">
+        <div class="search-wrap"><input class="input" id="wishSearch" placeholder="Buscar en wishlist…"></div>
+      </div>
+      <div id="wishGrid"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="view" id="v-stats">
+      <div id="statsBody"></div>
+    </section>
+  </main>
+
+  <nav><div class="inner">
+    <button class="active" data-view="v-col"><span class="ic">&#9835;</span>Colección</button>
+    <button data-view="v-add"><span class="ic">&#43;</span>Agregar</button>
+    <button data-view="v-wish"><span class="ic">&#9734;</span>Wishlist</button>
+    <button data-view="v-stats"><span class="ic">&#128202;</span>Stats</button>
+  </div></nav>
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+  <div class="back" id="modalBack"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sh-head">
+      <h2 id="shTitle">Título</h2>
+      <button class="close-x" id="shClose">&times;</button>
+    </div>
+    <div class="sh-body" id="shBody"></div>
+    <div class="sh-foot" id="shFoot"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   Mi Vinoteca — catálogo de vinilos (PWA)
+   Datos locales (localStorage) + búsqueda automática Discogs.
+   ============================================================ */
+
+const LS = {
+  col:'vinoteca.collection.v1',
+  wish:'vinoteca.wishlist.v1',
+  tok:'vinoteca.discogsToken.v1',
+  cur:'vinoteca.currency.v1'
+};
+
+let collection = load(LS.col, []);
+let wishlist   = load(LS.wish, []);
+let token      = localStorage.getItem(LS.tok) || '';
+let currency   = localStorage.getItem(LS.cur) || 'Gs';
+
+let state = { view:'v-col', colFilter:'all', colSort:'added', dgDest:'collection', addMode:'search' };
+
+/* ---------- helpers ---------- */
+function load(k, def){ try{ return JSON.parse(localStorage.getItem(k)) ?? def; }catch(e){ return def; } }
+function saveCol(){ localStorage.setItem(LS.col, JSON.stringify(collection)); }
+function saveWish(){ localStorage.setItem(LS.wish, JSON.stringify(wishlist)); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function $(s,r){ return (r||document).querySelector(s); }
+function $$(s,r){ return Array.from((r||document).querySelectorAll(s)); }
+function decade(y){ y=parseInt(y,10); return isNaN(y)?null:(Math.floor(y/10)*10)+'s'; }
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2200); }
+
+const COND = ['','M (Mint)','NM (Near Mint)','VG+ (Very Good+)','VG (Very Good)','G+ (Good+)','G (Good)','F/P (Fair/Poor)'];
+
+/* ---------- navigation ---------- */
+function setView(v){
+  state.view=v;
+  $$('.view').forEach(s=>s.classList.toggle('active', s.id===v));
+  $$('nav button').forEach(b=>b.classList.toggle('active', b.dataset.view===v));
+  window.scrollTo(0,0);
+  if(v==='v-col') renderCollection();
+  if(v==='v-wish') renderWishlist();
+  if(v==='v-stats') renderStats();
+}
+$$('nav button').forEach(b=> b.addEventListener('click',()=>setView(b.dataset.view)) );
+
+/* ============================================================
+   COLECCIÓN
+   ============================================================ */
+function coverStyle(rec){
+  if(rec.cover) return `background-image:url("${esc(rec.cover)}")`;
+  return '';
+}
+function discCard(rec, isWish){
+  const d=document.createElement('div');
+  d.className='disc';
+  d.innerHTML = `
+    <div class="cover" style="${coverStyle(rec)}">
+      ${rec.cover?'':'<div class="ph">&#9835;</div>'}
+      ${rec.year?`<span class="yr">${esc(rec.year)}</span>`:''}
+    </div>
+    <div class="meta">
+      <div class="t">${esc(rec.title||'(sin título)')}</div>
+      <div class="a">${esc(rec.artist||'')}</div>
+    </div>`;
+  d.addEventListener('click',()=>openDetail(rec, isWish));
+  return d;
+}
+
+function renderCollection(){
+  const q=($('#colSearch').value||'').toLowerCase().trim();
+  // filters by genre
+  const genres={};
+  collection.forEach(r=>(r.genres||[]).forEach(g=>{ if(g) genres[g]=(genres[g]||0)+1; }));
+  const topGenres=Object.entries(genres).sort((a,b)=>b[1]-a[1]).slice(0,8).map(e=>e[0]);
+  const fc=$('#colFilters'); fc.innerHTML='';
+  const mk=(label,val)=>{ const c=document.createElement('button'); c.className='chip'+(state.colFilter===val?' active':''); c.textContent=label; c.onclick=()=>{state.colFilter=val;renderCollection();}; return c; };
+  fc.appendChild(mk('Todos','all'));
+  topGenres.forEach(g=>fc.appendChild(mk(g,'g:'+g)));
+
+  let list=collection.slice();
+  if(state.colFilter.startsWith('g:')){ const g=state.colFilter.slice(2); list=list.filter(r=>(r.genres||[]).includes(g)); }
+  if(q) list=list.filter(r=>((r.title||'')+' '+(r.artist||'')+' '+(r.label||'')).toLowerCase().includes(q));
+
+  const s=state.colSort;
+  list.sort((a,b)=>{
+    if(s==='artist') return (a.artist||'').localeCompare(b.artist||'');
+    if(s==='title') return (a.title||'').localeCompare(b.title||'');
+    if(s==='year') return (parseInt(b.year)||0)-(parseInt(a.year)||0);
+    return (b.added||0)-(a.added||0);
+  });
+
+  const g=$('#colGrid');
+  $('#subcount').textContent = collection.length ? collection.length+' disco'+(collection.length!==1?'s':'') : 'tu colección de vinilos';
+  if(!collection.length){
+    g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#9835;</div><h3>Tu colección está vacía</h3><p>Tocá <b>Agregar</b> para buscar tus discos en Discogs y armar tu biblioteca.</p></div>`;
+    g.innerHTML+='';
+    const btn=document.createElement('button'); btn.className='btn'; btn.style.maxWidth='260px'; btn.style.margin='0 auto'; btn.textContent='+ Agregar mi primer disco'; btn.onclick=()=>setView('v-add');
+    $('.empty',g).appendChild(btn);
+    return;
+  }
+  if(!list.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#128269;</div><h3>Sin resultados</h3><p>Probá con otro texto o filtro.</p></div>`; return; }
+  g.className='grid'; g.innerHTML='';
+  list.forEach(r=>g.appendChild(discCard(r,false)));
+}
+$('#colSearch').addEventListener('input',renderCollection);
+$('#colSort').addEventListener('change',e=>{state.colSort=e.target.value;renderCollection();});
+
+/* ============================================================
+   WISHLIST
+   ============================================================ */
+function renderWishlist(){
+  const q=($('#wishSearch').value||'').toLowerCase().trim();
+  let list=wishlist.slice().sort((a,b)=>(b.added||0)-(a.added||0));
+  if(q) list=list.filter(r=>((r.title||'')+' '+(r.artist||'')).toLowerCase().includes(q));
+  const g=$('#wishGrid');
+  if(!wishlist.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#9734;</div><h3>Wishlist vacía</h3><p>Guardá acá los discos que querés conseguir. Buscalos en <b>Agregar</b> y elegí “A wishlist”.</p></div>`; return; }
+  if(!list.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#128269;</div><h3>Sin resultados</h3></div>`; return; }
+  g.className='grid'; g.innerHTML='';
+  list.forEach(r=>g.appendChild(discCard(r,true)));
+}
+$('#wishSearch').addEventListener('input',renderWishlist);
+
+/* ============================================================
+   AGREGAR — segmented + Discogs search
+   ============================================================ */
+$$('#v-add .seg button[data-mode]').forEach(b=>b.addEventListener('click',()=>{
+  state.addMode=b.dataset.mode;
+  $$('#v-add .seg button[data-mode]').forEach(x=>x.classList.toggle('active',x===b));
+  $('#addSearch').style.display = state.addMode==='search'?'block':'none';
+  $('#addManual').style.display = state.addMode==='manual'?'block':'none';
+}));
+$$('#dgDest button').forEach(b=>b.addEventListener('click',()=>{
+  state.dgDest=b.dataset.dest;
+  $$('#dgDest button').forEach(x=>x.classList.toggle('active',x===b));
+}));
+$('#manualNew').addEventListener('click',()=>openEditor(null,'collection'));
+
+/* -------- Discogs API -------- */
+const DG='https://api.discogs.com';
+function dgAuth(){ return token?('token='+encodeURIComponent(token)):''; }
+
+async function dgFetch(url){
+  const sep=url.includes('?')?'&':'?';
+  const full=url+sep+dgAuth();
+  const r=await fetch(full,{headers:{'Accept':'application/json'}});
+  if(r.status===401) throw new Error('AUTH');
+  if(r.status===429) throw new Error('RATE');
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+async function dgSearch(q){
+  const box=$('#dgResults');
+  if(!token){ showTokenNeeded(); return; }
+  if(!q.trim()){ box.innerHTML=''; return; }
+  box.innerHTML='<div class="loading-row"><span class="spin"></span> Buscando en Discogs…</div>';
+  try{
+    const data=await dgFetch(`${DG}/database/search?type=release&per_page=25&q=`+encodeURIComponent(q));
+    const items=(data.results||[]);
+    if(!items.length){ box.innerHTML='<div class="empty"><div class="big">&#128269;</div><h3>Nada encontrado</h3><p>Probá con otro término, o cargalo manual.</p></div>'; return; }
+    box.innerHTML='';
+    items.forEach(it=>{
+      const title=it.title||'';
+      const parts=[]; if(it.year)parts.push(it.year); if(it.format)parts.push([].concat(it.format).slice(0,2).join(', ')); if(it.label)parts.push([].concat(it.label)[0]);
+      const el=document.createElement('div'); el.className='res';
+      el.innerHTML=`<div class="th" style="${it.thumb?`background-image:url("${esc(it.thumb)}")`:''}">${it.thumb?'':'&#9835;'}</div>
+        <div class="info"><div class="t">${esc(title)}</div><div class="s">${esc(parts.join(' · '))}</div></div>
+        <button class="add">+</button>`;
+      el.querySelector('.add').addEventListener('click',(ev)=>{ev.stopPropagation();importRelease(it.id);});
+      el.addEventListener('click',()=>importRelease(it.id));
+      box.appendChild(el);
+    });
+  }catch(e){
+    if(e.message==='AUTH'){ showTokenNeeded(true); }
+    else if(e.message==='RATE'){ box.innerHTML='<div class="note">Discogs está limitando las consultas (muchas seguidas). Esperá unos segundos y probá de nuevo.</div>'; }
+    else { box.innerHTML=`<div class="note"><b>No se pudo conectar con Discogs.</b> Revisá tu conexión. Si estás sin internet, podés cargar el disco manualmente desde la pestaña “Carga manual”.</div>`; }
+  }
+}
+function showTokenNeeded(invalid){
+  $('#dgResults').innerHTML=`<div class="note">${invalid?'<b>El token no es válido.</b> ':'<b>Falta tu token de Discogs.</b> '}La búsqueda automática necesita un token personal (gratis, 1 minuto).<br><br>
+    1. Entrá a <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">discogs.com/settings/developers</a><br>
+    2. Generá un <b>“Personal access token”</b> y copialo.<br>
+    3. Pegalo acá abajo.</div>
+    <div class="field"><input class="input" id="tokInline" placeholder="Pegá tu token de Discogs"></div>
+    <button class="btn" id="tokSave">Guardar token</button>`;
+  $('#tokSave').onclick=()=>{ const v=$('#tokInline').value.trim(); if(!v)return; token=v; localStorage.setItem(LS.tok,v); toast('Token guardado'); const q=$('#dgQuery').value; if(q.trim())dgSearch(q); else $('#dgResults').innerHTML=''; };
+}
+$('#dgGo').addEventListener('click',()=>dgSearch($('#dgQuery').value));
+$('#dgQuery').addEventListener('keydown',e=>{ if(e.key==='Enter')dgSearch($('#dgQuery').value); });
+
+async function importRelease(id){
+  const box=$('#dgResults');
+  const prev=box.innerHTML;
+  box.insertAdjacentHTML('afterbegin','<div class="loading-row" id="imp"><span class="spin"></span> Trayendo datos del disco…</div>');
+  try{
+    const rel=await dgFetch(`${DG}/releases/${id}`);
+    let cover = (rel.images&&rel.images[0]&&(rel.images[0].uri||rel.images[0].resource_url)) || '';
+    const rec={
+      id:uid(), discogsId:id, added:Date.now(),
+      title: rel.title||'',
+      artist: (rel.artists||[]).map(a=>a.name.replace(/\s\(\d+\)$/,'')).join(', ') || (rel.artists_sort||''),
+      year: rel.year||'',
+      label: (rel.labels||[]).map(l=>l.name)[0]||'',
+      catno: (rel.labels||[]).map(l=>l.catno).filter(Boolean)[0]||'',
+      country: rel.country||'',
+      format: (rel.formats||[]).map(f=>[f.name].concat(f.descriptions||[]).join(' ')).join(' · ')||'',
+      genres: [].concat(rel.genres||[], rel.styles||[]),
+      tracklist: (rel.tracklist||[]).filter(t=>t.type_!=='heading').map(t=>({pos:t.position||'',title:t.title||'',dur:t.duration||''})),
+      cover, condition:'', sleeve:'', value:'', notes:''
+    };
+    // marketplace price suggestion (optional, non-blocking)
+    try{ const st=await dgFetch(`${DG}/marketplace/stats/${id}`); if(st&&st.lowest_price&&st.lowest_price.value){ rec._suggest=st.lowest_price.value+' '+(st.lowest_price.currency||''); } }catch(_){}
+    openEditor(rec, state.dgDest, true);
+  }catch(e){
+    box.innerHTML=prev;
+    toast(e.message==='AUTH'?'Token inválido':'No se pudo traer el disco');
+  }finally{ const im=$('#imp'); if(im)im.remove(); }
+}
+
+/* ============================================================
+   DETAIL (read view)
+   ============================================================ */
+let modalStack=[];
+function openModal(title, bodyHTML, footEls){
+  $('#shTitle').textContent=title;
+  $('#shBody').innerHTML=bodyHTML;
+  const f=$('#shFoot'); f.innerHTML=''; (footEls||[]).forEach(e=>f.appendChild(e));
+  f.style.display=(footEls&&footEls.length)?'flex':'none';
+  $('#modal').classList.add('open');
+  $('#shBody').scrollTop=0;
+  return $('#shBody');
+}
+function closeModal(){ $('#modal').classList.remove('open'); }
+$('#modalBack').addEventListener('click',closeModal);
+$('#shClose').addEventListener('click',closeModal);
+
+function openDetail(rec, isWish){
+  const tags=[];
+  if(rec.year) tags.push(`<span class="tag hl">${esc(rec.year)}</span>`);
+  (rec.genres||[]).slice(0,5).forEach(g=>tags.push(`<span class="tag">${esc(g)}</span>`));
+  let kv='';
+  const add=(k,v)=>{ if(v) kv+=`<div class="kv"><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`; };
+  add('Sello', rec.label); add('Cat. #', rec.catno); add('Formato', rec.format); add('País', rec.country);
+  if(rec.condition) add('Estado disco', rec.condition);
+  if(rec.sleeve) add('Estado tapa', rec.sleeve);
+  if(rec.value) add('Valor', money(rec.value));
+  let tl='';
+  if(rec.tracklist&&rec.tracklist.length){
+    tl='<div class="det-sec"><h4>Lista de temas</h4>'+rec.tracklist.map(t=>
+      `<div class="track-item"><span class="pos">${esc(t.pos)}</span><span class="tt">${esc(t.title)}</span><span class="dur">${esc(t.dur)}</span></div>`).join('')+'</div>';
+  }
+  const body=`
+    <div class="det-cover" style="${coverStyle(rec)}">${rec.cover?'':'&#9835;'}</div>
+    <div class="det-title">${esc(rec.title||'(sin título)')}</div>
+    <div class="det-artist">${esc(rec.artist||'')}</div>
+    <div class="tags">${tags.join('')}</div>
+    ${kv?`<div class="det-sec"><h4>Detalles</h4>${kv}</div>`:''}
+    ${rec.notes?`<div class="det-sec"><h4>Notas</h4><div style="font-size:14px">${esc(rec.notes)}</div></div>`:''}
+    ${tl}`;
+  const editBtn=document.createElement('button'); editBtn.className='btn sec'; editBtn.textContent='Editar'; editBtn.onclick=()=>openEditor(rec, isWish?'wishlist':'collection');
+  const foot=[editBtn];
+  if(isWish){ const mv=document.createElement('button'); mv.className='btn'; mv.textContent='Ya lo tengo →'; mv.onclick=()=>moveToCollection(rec); foot.unshift(mv); }
+  openModal(rec.artist||'Disco', body, foot);
+}
+function money(v){ v=(''+v).trim(); if(!v)return ''; return /^[0-9.,]+$/.test(v)?(currency+' '+v):v; }
+
+function moveToCollection(rec){
+  wishlist=wishlist.filter(r=>r.id!==rec.id); saveWish();
+  rec.added=Date.now(); collection.push(rec); saveCol();
+  closeModal(); toast('Movido a tu colección'); setView('v-col');
+}
+
+/* ============================================================
+   EDITOR (add / edit)
+   ============================================================ */
+function openEditor(src, dest, isNew){
+  const r = src ? JSON.parse(JSON.stringify(src)) : {id:uid(),added:Date.now(),tracklist:[],genres:[]};
+  const editingExisting = src && !isNew;
+  const tl = r.tracklist&&r.tracklist.length?r.tracklist:[];
+  const condOpts = (sel)=>COND.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
+  const body=`
+    <div class="cover-pick">
+      <div class="cp" id="edCover" style="${coverStyle(r)}">${r.cover?'':'&#9835;'}</div>
+      <div style="flex:1">
+        <button class="btn sec sm" id="edPickCover" type="button">Subir carátula</button>
+        ${r.cover?'<button class="btn ghost sm" id="edClearCover" type="button" style="margin-top:6px">Quitar</button>':''}
+        <div class="hint">Desde Discogs ya viene la carátula. Para discos manuales podés subir una foto.</div>
+        <input type="file" id="edFile" accept="image/*" style="display:none">
+      </div>
+    </div>
+    ${r._suggest?`<div class="note">Precio más bajo en Discogs ahora: <b>${esc(r._suggest)}</b> (referencia).</div>`:''}
+    <div class="field"><label>Artista</label><input class="input" id="edArtist" value="${esc(r.artist)}"></div>
+    <div class="field"><label>Álbum</label><input class="input" id="edTitle" value="${esc(r.title)}"></div>
+    <div class="row">
+      <div class="field"><label>Año</label><input class="input" id="edYear" inputmode="numeric" value="${esc(r.year)}"></div>
+      <div class="field"><label>Formato</label><input class="input" id="edFormat" value="${esc(r.format)}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Sello</label><input class="input" id="edLabel" value="${esc(r.label)}"></div>
+      <div class="field"><label>Cat. #</label><input class="input" id="edCat" value="${esc(r.catno)}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>País</label><input class="input" id="edCountry" value="${esc(r.country)}"></div>
+      <div class="field"><label>Géneros (coma)</label><input class="input" id="edGenres" value="${esc((r.genres||[]).join(', '))}"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="row">
+      <div class="field"><label>Estado del disco</label><select class="input" id="edCond">${condOpts(r.condition)}</select></div>
+      <div class="field"><label>Estado de la tapa</label><select class="input" id="edSleeve">${condOpts(r.sleeve)}</select></div>
+    </div>
+    <div class="field"><label>Valor estimado (${esc(currency)})</label><input class="input" id="edValue" value="${esc(r.value)}" placeholder="opcional"></div>
+    <div class="field"><label>Notas</label><textarea class="input" id="edNotes" placeholder="edición, color del vinilo, dónde lo compraste…">${esc(r.notes)}</textarea></div>
+    <div class="divider"></div>
+    <label style="font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:8px">LISTA DE TEMAS</label>
+    <div class="tl-edit" id="edTl"></div>
+    <button class="btn ghost sm" id="edAddTrack" type="button" style="margin-top:4px">+ Agregar tema</button>
+  `;
+  const save=document.createElement('button'); save.className='btn'; save.textContent= editingExisting?'Guardar cambios':(dest==='wishlist'?'Agregar a wishlist':'Agregar a colección');
+  const foot=[save];
+  if(editingExisting){ const del=document.createElement('button'); del.className='btn danger'; del.style.flex='0 0 auto'; del.textContent='Eliminar'; del.onclick=()=>deleteRec(r,dest); foot.push(del); }
+  openModal(editingExisting?'Editar disco':'Nuevo disco', body, foot);
+
+  // tracklist rows
+  const tlBox=$('#edTl');
+  function addRow(t){ const row=document.createElement('div'); row.className='tl-row';
+    row.innerHTML=`<input class="input p" placeholder="A1" value="${esc(t?t.pos:'')}"><input class="input tt" placeholder="Tema" value="${esc(t?t.title:'')}"><input class="input d" placeholder="3:45" value="${esc(t?t.dur:'')}"><button class="x" type="button">&times;</button>`;
+    row.querySelector('.x').onclick=()=>row.remove(); tlBox.appendChild(row);
+  }
+  tl.forEach(addRow);
+  $('#edAddTrack').onclick=()=>addRow(null);
+
+  // cover pick
+  $('#edPickCover').onclick=()=>$('#edFile').click();
+  $('#edFile').onchange=(e)=>{ const f=e.target.files[0]; if(!f)return; downscale(f,600,(durl)=>{ r.cover=durl; $('#edCover').style.backgroundImage=`url("${durl}")`; $('#edCover').innerHTML=''; }); };
+  if($('#edClearCover')) $('#edClearCover').onclick=()=>{ r.cover=''; $('#edCover').style.backgroundImage=''; $('#edCover').innerHTML='&#9835;'; };
+
+  save.onclick=()=>{
+    r.artist=$('#edArtist').value.trim();
+    r.title=$('#edTitle').value.trim();
+    r.year=$('#edYear').value.trim();
+    r.format=$('#edFormat').value.trim();
+    r.label=$('#edLabel').value.trim();
+    r.catno=$('#edCat').value.trim();
+    r.country=$('#edCountry').value.trim();
+    r.genres=$('#edGenres').value.split(',').map(s=>s.trim()).filter(Boolean);
+    r.condition=$('#edCond').value;
+    r.sleeve=$('#edSleeve').value;
+    r.value=$('#edValue').value.trim();
+    r.notes=$('#edNotes').value.trim();
+    r.tracklist=$$('#edTl .tl-row').map(row=>{ const i=$$('.input',row); return {pos:i[0].value.trim(),title:i[1].value.trim(),dur:i[2].value.trim()}; }).filter(t=>t.title||t.pos);
+    delete r._suggest;
+    if(!r.title && !r.artist){ toast('Poné al menos artista o álbum'); return; }
+
+    const targetArr = dest==='wishlist'?wishlist:collection;
+    const otherSave = dest==='wishlist'?saveWish:saveCol;
+    const idx=targetArr.findIndex(x=>x.id===r.id);
+    if(idx>=0) targetArr[idx]=r; else targetArr.push(r);
+    otherSave();
+    closeModal();
+    toast(editingExisting?'Cambios guardados':(dest==='wishlist'?'Agregado a wishlist':'¡Agregado a tu colección!'));
+    if(dest==='wishlist'){ setView('v-wish'); } else { setView('v-col'); }
+    // clear search field residue
+    if(isNew){ const dq=$('#dgResults'); if(dq)dq.innerHTML=''; const q=$('#dgQuery'); if(q)q.value=''; }
+  };
+}
+function deleteRec(r,dest){
+  if(!confirm('¿Eliminar "'+(r.title||'este disco')+'" de tu '+(dest==='wishlist'?'wishlist':'colección')+'?')) return;
+  if(dest==='wishlist'){ wishlist=wishlist.filter(x=>x.id!==r.id); saveWish(); } else { collection=collection.filter(x=>x.id!==r.id); saveCol(); }
+  closeModal(); toast('Eliminado'); setView(dest==='wishlist'?'v-wish':'v-col');
+}
+
+function downscale(file,max,cb){
+  const img=new Image(); const rd=new FileReader();
+  rd.onload=()=>{ img.onload=()=>{ let {width:w,height:h}=img; const sc=Math.min(1,max/Math.max(w,h)); w=Math.round(w*sc); h=Math.round(h*sc);
+    const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h);
+    cb(c.toDataURL('image/jpeg',0.82)); }; img.src=rd.result; };
+  rd.readAsDataURL(file);
+}
+
+/* ============================================================
+   STATS
+   ============================================================ */
+function renderStats(){
+  const b=$('#statsBody');
+  if(!collection.length){ b.innerHTML=`<div class="empty"><div class="big">&#128202;</div><h3>Aún no hay datos</h3><p>Agregá discos y acá verás estadísticas de tu colección.</p></div>`; return; }
+  const n=collection.length;
+  const totalVal=collection.reduce((s,r)=>{ const v=parseFloat((''+r.value).replace(/[^0-9.]/g,'')); return s+(isNaN(v)?0:v); },0);
+  const artists=count(collection.flatMap(r=>r.artist?[r.artist]:[]));
+  const genres=count(collection.flatMap(r=>r.genres||[]));
+  const decades=count(collection.map(r=>decade(r.year)).filter(Boolean));
+  const formats=count(collection.flatMap(r=>r.format?[r.format.split('·')[0].trim()]:[]));
+  const nArtists=Object.keys(artists).length;
+
+  b.innerHTML=`
+    <div class="stat-grid">
+      <div class="stat"><div class="n">${n}</div><div class="l">discos en total</div></div>
+      <div class="stat"><div class="n">${nArtists}</div><div class="l">artistas distintos</div></div>
+      <div class="stat"><div class="n">${wishlist.length}</div><div class="l">en tu wishlist</div></div>
+      <div class="stat"><div class="n" style="font-size:20px">${totalVal>0?esc(currency+' '+totalVal.toLocaleString('es')):'—'}</div><div class="l">valor estimado</div></div>
+    </div>
+    ${barBlock('Por década', decades, true)}
+    ${barBlock('Géneros más frecuentes', topN(genres,8))}
+    ${barBlock('Artistas más coleccionados', topN(artists,6))}
+    ${barBlock('Por formato', topN(formats,5))}
+  `;
+}
+function count(arr){ const o={}; arr.forEach(x=>{ if(x) o[x]=(o[x]||0)+1; }); return o; }
+function topN(o,n){ return Object.fromEntries(Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n)); }
+function barBlock(title,obj,sortKey){
+  let entries=Object.entries(obj);
+  if(!entries.length) return '';
+  if(sortKey) entries.sort((a,b)=>a[0].localeCompare(b[0])); else entries.sort((a,b)=>b[1]-a[1]);
+  const max=Math.max(...entries.map(e=>e[1]));
+  return `<div class="bars"><h3>${esc(title)}</h3>`+entries.map(([k,v])=>
+    `<div class="bar"><div class="top"><span>${esc(k)}</span><span class="v">${v}</span></div><div class="track"><div class="fill" style="width:${Math.round(v/max*100)}%"></div></div></div>`).join('')+`</div>`;
+}
+
+/* ============================================================
+   SETTINGS / EXPORT / IMPORT / SHARE
+   ============================================================ */
+$('#btnSettings').addEventListener('click',openSettings);
+function openSettings(){
+  const body=`
+    <div class="field"><label>Token de Discogs</label>
+      <input class="input" id="setTok" value="${esc(token)}" placeholder="Pegá tu token">
+      <div class="hint">Lo conseguís gratis en <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">discogs.com/settings/developers</a> → “Personal access token”.</div>
+    </div>
+    <div class="field"><label>Moneda para valores</label>
+      <input class="input" id="setCur" value="${esc(currency)}" placeholder="Gs, US$, €…" maxlength="6">
+    </div>
+    <div class="divider"></div>
+    <div class="list-link" id="setExport"><span class="ic">&#11015;</span> Exportar colección (respaldo .json) <span class="ch">›</span></div>
+    <div class="list-link" id="setImport"><span class="ic">&#11014;</span> Importar / restaurar respaldo <span class="ch">›</span></div>
+    <div class="list-link" id="setShare"><span class="ic">&#128228;</span> Generar página para compartir <span class="ch">›</span></div>
+    <input type="file" id="setImportFile" accept="application/json,.json" style="display:none">
+    <div class="divider"></div>
+    <div style="text-align:center;color:var(--muted2);font-size:12px">Mi Vinoteca · ${collection.length} discos · ${wishlist.length} en wishlist<br>Tus datos se guardan en este dispositivo.</div>
+  `;
+  const save=document.createElement('button'); save.className='btn'; save.textContent='Guardar ajustes';
+  save.onclick=()=>{ token=$('#setTok').value.trim(); localStorage.setItem(LS.tok,token);
+    currency=$('#setCur').value.trim()||'Gs'; localStorage.setItem(LS.cur,currency); closeModal(); toast('Ajustes guardados'); };
+  openModal('Ajustes', body, [save]);
+  $('#setExport').onclick=exportData;
+  $('#setImport').onclick=()=>$('#setImportFile').click();
+  $('#setImportFile').onchange=importData;
+  $('#setShare').onclick=shareCollection;
+}
+function download(name,content,type){
+  const blob=new Blob([content],{type:type||'application/octet-stream'});
+  const u=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+function exportData(){
+  const data={app:'mi-vinoteca',version:1,exported:new Date().toISOString(),collection,wishlist};
+  download('mi-vinoteca-respaldo.json', JSON.stringify(data,null,2),'application/json');
+  toast('Respaldo descargado');
+}
+function importData(e){
+  const f=e.target.files[0]; if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{ try{ const d=JSON.parse(rd.result);
+      if(!d.collection&&!d.wishlist) throw 0;
+      if(!confirm('Esto reemplazará tu colección actual ('+collection.length+' discos) por la del respaldo ('+((d.collection||[]).length)+' discos). ¿Seguir?')) return;
+      collection=d.collection||[]; wishlist=d.wishlist||[]; saveCol(); saveWish();
+      closeModal(); toast('Colección restaurada'); setView('v-col');
+    }catch(err){ toast('Archivo no válido'); } };
+  rd.readAsText(f); e.target.value='';
+}
+function shareCollection(){
+  if(!collection.length){ toast('Tu colección está vacía'); return; }
+  const safe=collection.map(r=>({title:r.title,artist:r.artist,year:r.year,label:r.label,format:r.format,genres:r.genres,cover:r.cover,tracklist:r.tracklist,condition:r.condition}));
+  const json=JSON.stringify(safe).replace(/</g,'\\u003c');
+  const html=shareTemplate(json);
+  download('mi-coleccion.html', html, 'text/html');
+  toast('Página creada: compartí el archivo .html');
+}
+function shareTemplate(json){
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mi colección de vinilos</title>
+<style>body{margin:0;background:#141320;color:#f3f1f6;font-family:system-ui,-apple-system,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 60px}h1{font-size:22px}.sub{color:#a6a3b8;margin-bottom:20px;font-size:14px}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}@media(max-width:380px){.g{grid-template-columns:repeat(2,1fr)}}
+.c{background:#232234;border:1px solid #35344a;border-radius:12px;overflow:hidden}
+.cv{aspect-ratio:1;background:#0d0d13 center/cover no-repeat;display:grid;place-items:center;font-size:30px;opacity:.9}
+.m{padding:7px 8px}.t{font-size:12.5px;font-weight:700;line-height:1.2}.a{font-size:11px;color:#a6a3b8;margin-top:2px}</style></head>
+<body><div class="wrap"><h1>&#9835; Mi colección de vinilos</h1><div class="sub" id="sub"></div><div class="g" id="g"></div></div>
+<script>const D=${json};const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('sub').textContent=D.length+' discos';
+document.getElementById('g').innerHTML=D.sort((a,b)=>(a.artist||'').localeCompare(b.artist||'')).map(r=>
+'<div class="c"><div class="cv" style="'+(r.cover?'background-image:url(\\''+esc(r.cover)+'\\')':'')+'">'+(r.cover?'':'&#9835;')+'</div><div class="m"><div class="t">'+esc(r.title)+'</div><div class="a">'+esc(r.artist)+(r.year?' · '+esc(r.year):'')+'</div></div></div>').join('');
+<\/script></body></html>`;
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderCollection();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
