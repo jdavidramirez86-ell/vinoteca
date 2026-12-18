@@ -5,7 +5,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b1a2a">
-<title>Mi Vinoteca</title>
+<title>ViniApp</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon-32.png" sizes="32x32">
@@ -277,7 +277,7 @@
 <div id="app">
   <header>
     <div class="logo"></div>
-    <h1>Mi Vinoteca <small id="subcount">tu colección de vinilos</small></h1>
+    <h1>ViniApp <small id="subcount">tu colección de vinilos</small></h1>
     <button class="icon-btn" id="btnSettings" title="Ajustes">&#9881;</button>
   </header>
 
@@ -314,7 +314,7 @@
         <button class="btn sec" id="scanBtn" style="margin-bottom:14px">&#128247; Escanear código de barras</button>
         <div id="dgDest" class="seg inline" style="margin-bottom:14px">
           <button class="active" data-dest="collection">&#9835; A mi colección</button>
-          <button data-dest="wishlist">&#9734; A wishlist</button>
+          <button data-dest="wishlist">&#9734; A pendientes</button>
         </div>
         <div id="dgResults"></div>
       </div>
@@ -327,7 +327,7 @@
     <!-- WISHLIST -->
     <section class="view" id="v-wish">
       <div class="toolbar">
-        <div class="search-wrap"><input class="input" id="wishSearch" placeholder="Buscar en wishlist…"></div>
+        <div class="search-wrap"><input class="input" id="wishSearch" placeholder="Buscar en pendientes…"></div>
       </div>
       <div id="wishGrid"></div>
     </section>
@@ -340,8 +340,8 @@
 
   <nav><div class="inner">
     <button class="active" data-view="v-col"><span class="ic">&#9835;</span>Colección</button>
+    <button data-view="v-wish"><span class="ic">&#9734;</span>Pendiente</button>
     <button data-view="v-add"><span class="ic">&#43;</span>Agregar</button>
-    <button data-view="v-wish"><span class="ic">&#9734;</span>Wishlist</button>
     <button data-view="v-stats"><span class="ic">&#128202;</span>Stats</button>
   </div></nav>
 </div>
@@ -377,7 +377,7 @@
 <script>
 "use strict";
 /* ============================================================
-   Mi Vinoteca — catálogo de vinilos (PWA)
+   ViniApp — catálogo de vinilos (PWA)
    Datos locales (localStorage) + búsqueda automática Discogs.
    ============================================================ */
 
@@ -555,7 +555,7 @@ function renderWishlist(){
   let list=wishlist.slice().sort((a,b)=>(b.added||0)-(a.added||0));
   if(q) list=list.filter(r=>((r.title||'')+' '+(r.artist||'')).toLowerCase().includes(q));
   const g=$('#wishGrid');
-  if(!wishlist.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#9734;</div><h3>Wishlist vacía</h3><p>Guardá acá los discos que querés conseguir. Buscalos en <b>Agregar</b> y elegí “A wishlist”.</p></div>`; return; }
+  if(!wishlist.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#9734;</div><h3>Nada pendiente</h3><p>Guardá acá los discos que querés conseguir. Buscalos en <b>Agregar</b> y elegí “A pendientes”.</p></div>`; return; }
   if(!list.length){ g.className=''; g.innerHTML=`<div class="empty"><div class="big">&#128269;</div><h3>Sin resultados</h3></div>`; return; }
   g.className='grid'; g.innerHTML='';
   list.forEach(r=>g.appendChild(discCard(r,true)));
@@ -886,7 +886,7 @@ function openEditor(src, dest, isNew){
     <div class="tl-edit" id="edTl"></div>
     <button class="btn ghost sm" id="edAddTrack" type="button" style="margin-top:4px">+ Agregar tema</button>
   `;
-  const save=document.createElement('button'); save.className='btn'; save.textContent= editingExisting?'Guardar cambios':(dest==='wishlist'?'Agregar a wishlist':'Agregar a colección');
+  const save=document.createElement('button'); save.className='btn'; save.textContent= editingExisting?'Guardar cambios':(dest==='wishlist'?'Agregar a pendientes':'Agregar a colección');
   const foot=[save];
   if(editingExisting){ const del=document.createElement('button'); del.className='btn danger'; del.style.flex='0 0 auto'; del.textContent='Eliminar'; del.onclick=()=>deleteRec(r,dest); foot.push(del); }
   openModal(editingExisting?'Editar disco':'Nuevo disco', body, foot);
@@ -929,14 +929,14 @@ function openEditor(src, dest, isNew){
     if(idx>=0) targetArr[idx]=r; else targetArr.push(r);
     otherSave();
     closeModal();
-    toast(editingExisting?'Cambios guardados':(dest==='wishlist'?'Agregado a wishlist':'¡Agregado a tu colección!'));
+    toast(editingExisting?'Cambios guardados':(dest==='wishlist'?'Agregado a pendientes':'¡Agregado a tu colección!'));
     if(dest==='wishlist'){ setView('v-wish'); } else { setView('v-col'); }
     // clear search field residue
     if(isNew){ const dq=$('#dgResults'); if(dq)dq.innerHTML=''; const q=$('#dgQuery'); if(q)q.value=''; }
   };
 }
 function deleteRec(r,dest){
-  if(!confirm('¿Eliminar "'+(r.title||'este disco')+'" de tu '+(dest==='wishlist'?'wishlist':'colección')+'?')) return;
+  if(!confirm('¿Eliminar "'+(r.title||'este disco')+'" de '+(dest==='wishlist'?'pendientes':'tu colección')+'?')) return;
   if(dest==='wishlist'){ wishlist=wishlist.filter(x=>x.id!==r.id); saveWish(); } else { collection=collection.filter(x=>x.id!==r.id); saveCol(); }
   closeModal(); toast('Eliminado'); setView(dest==='wishlist'?'v-wish':'v-col');
 }
@@ -967,7 +967,7 @@ function renderStats(){
     <div class="stat-grid">
       <div class="stat"><div class="n">${n}</div><div class="l">discos en total</div></div>
       <div class="stat"><div class="n">${nArtists}</div><div class="l">artistas distintos</div></div>
-      <div class="stat"><div class="n">${wishlist.length}</div><div class="l">en tu wishlist</div></div>
+      <div class="stat"><div class="n">${wishlist.length}</div><div class="l">pendientes</div></div>
       <div class="stat"><div class="n" style="font-size:20px">${totalVal>0?esc(currency+' '+totalVal.toLocaleString('es')):'—'}</div><div class="l">valor estimado</div></div>
     </div>
     ${barBlock('Por década', decades, true)}
@@ -1006,7 +1006,7 @@ function openSettings(){
     <div class="list-link" id="setShare"><span class="ic">&#128228;</span> Generar página para compartir <span class="ch">›</span></div>
     <input type="file" id="setImportFile" accept="application/json,.json" style="display:none">
     <div class="divider"></div>
-    <div style="text-align:center;color:var(--muted2);font-size:12px">Mi Vinoteca · ${collection.length} discos · ${wishlist.length} en wishlist<br>Tus datos se guardan en este dispositivo.</div>
+    <div style="text-align:center;color:var(--muted2);font-size:12px">ViniApp · ${collection.length} discos · ${wishlist.length} pendientes<br>Tus datos se guardan en este dispositivo.</div>
   `;
   const save=document.createElement('button'); save.className='btn'; save.textContent='Guardar ajustes';
   save.onclick=()=>{ token=$('#setTok').value.trim(); localStorage.setItem(LS.tok,token);

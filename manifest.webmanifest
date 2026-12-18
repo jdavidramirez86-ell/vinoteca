@@ -1,6 +1,6 @@
 {
-  "name": "Mi Vinoteca",
-  "short_name": "Vinoteca",
+  "name": "ViniApp",
+  "short_name": "ViniApp",
   "description": "Catálogo de tu colección de discos de vinilo",
   "lang": "es",
   "start_url": "./",
